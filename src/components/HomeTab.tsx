@@ -160,7 +160,10 @@ export function HomeTab({
       Boolean(mobileNumber.trim()) ||
       isBarangayManuallyOverridden;
 
-    if (!hasContent) return;
+    if (!hasContent) {
+      clearReportDraft();
+      return;
+    }
 
     saveReportDraft({
       id: "active-draft",
@@ -339,9 +342,13 @@ export function HomeTab({
             <CameraCaptureField
               photoDataUrl={photoDataUrl}
               onCapture={setPhotoDataUrl}
+              onRemove={() => setPhotoDataUrl(null)}
               titleLabel={copy.openCameraTitle}
               subtitleLabel={copy.openCameraSubtitle}
               retakeLabel={copy.retakePhoto}
+              removeLabel={copy.removePhoto}
+              attachedLabel={copy.photoAttached}
+              tapPreviewLabel={copy.tapToPreview}
             />
           </section>
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera, RotateCcw, X } from "lucide-react";
+import { Camera, Maximize2, RotateCcw, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -13,9 +13,13 @@ import {
 interface CameraCaptureFieldProps {
   photoDataUrl: string | null;
   onCapture: (dataUrl: string) => void;
+  onRemove?: () => void;
   titleLabel: string;
   subtitleLabel: string;
   retakeLabel: string;
+  removeLabel?: string;
+  attachedLabel?: string;
+  tapPreviewLabel?: string;
 }
 
 function compressImageToDataUrl(
@@ -39,14 +43,19 @@ function compressImageToDataUrl(
 export function CameraCaptureField({
   photoDataUrl,
   onCapture,
+  onRemove,
   titleLabel,
   subtitleLabel,
   retakeLabel,
+  removeLabel = "Remove",
+  attachedLabel = "Photo Evidence Captured",
+  tapPreviewLabel = "Tap thumbnail to inspect",
 }: CameraCaptureFieldProps) {
   const nativeCameraInputRef = useRef<HTMLInputElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [liveCameraOpen, setLiveCameraOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   const stopStream = () => {
     if (streamRef.current) {
@@ -126,24 +135,59 @@ export function CameraCaptureField({
       />
 
       {photoDataUrl ? (
-        <Card className="overflow-hidden border-emerald-200 bg-slate-950 p-0 shadow-none">
-          <div className="relative aspect-[16/10] w-full">
-            <img
-              src={photoDataUrl}
-              alt="Captured issue evidence"
-              className="h-full w-full object-cover"
-            />
-            <Button
+        <Card className="overflow-hidden border-emerald-200 bg-white py-0 shadow-none">
+          <CardContent className="flex items-center gap-3 p-2.5">
+            <button
               type="button"
-              size="sm"
-              variant="secondary"
-              onClick={handleOpenCamera}
-              className="absolute right-2.5 bottom-2.5 h-8 gap-1.5 rounded-full bg-white/95 px-3 text-xs font-semibold text-slate-900 shadow"
+              onClick={() => setPreviewOpen(true)}
+              className="group relative h-[72px] w-24 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-900"
+              aria-label={tapPreviewLabel}
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-              {retakeLabel}
-            </Button>
-          </div>
+              <img
+                src={photoDataUrl}
+                alt="Captured issue evidence"
+                className="h-full w-full object-cover"
+              />
+              <span className="absolute right-1 bottom-1 flex h-5 w-5 items-center justify-center rounded bg-slate-950/70 text-white">
+                <Maximize2 className="h-3 w-3" />
+              </span>
+            </button>
+
+            <div className="min-w-0 flex-1 space-y-2">
+              <div>
+                <p className="truncate text-xs font-semibold text-slate-900">
+                  {attachedLabel}
+                </p>
+                <p className="truncate text-[11px] text-slate-500">
+                  {tapPreviewLabel}
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleOpenCamera}
+                  className="h-7 gap-1 px-2.5 text-[11px] font-semibold text-slate-800"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  {retakeLabel}
+                </Button>
+                {onRemove && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={onRemove}
+                    className="h-7 gap-1 border-rose-200 px-2.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 hover:text-rose-800"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                    {removeLabel}
+                  </Button>
+                )}
+              </div>
+            </div>
+          </CardContent>
         </Card>
       ) : (
         <Card
@@ -168,6 +212,24 @@ export function CameraCaptureField({
         </Card>
       )}
 
+      {/* Full-size preview dialog when tapping the compact thumbnail */}
+      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+        <DialogContent className="max-w-sm overflow-hidden p-0">
+          <DialogHeader className="px-4 pt-4 pb-2">
+            <DialogTitle className="text-sm">{attachedLabel}</DialogTitle>
+          </DialogHeader>
+          {photoDataUrl && (
+            <div className="max-h-[65dvh] w-full overflow-hidden bg-slate-950">
+              <img
+                src={photoDataUrl}
+                alt="Captured issue evidence preview"
+                className="h-full w-full object-contain"
+              />
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
       <Dialog
         open={liveCameraOpen}
         onOpenChange={(open) => {
@@ -177,10 +239,82 @@ export function CameraCaptureField({
           }
         }}
       >
+        {/* Full-size preview dialog when tapping the compact thumbnail */}
+      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
         <DialogContent className="max-w-sm overflow-hidden p-0">
           <DialogHeader className="px-4 pt-4 pb-2">
-            <DialogTitle className="text-base">{titleLabel}</DialogTitle>
-            <DialogDescription className="text-xs">
+            <DialogTitle className="text-sm">{attachedLabel}</DialogTitle>
+          </DialogHeader>
+          {photoDataUrl && (
+            <div className="max-h-[65dvh] w-full overflow-hidden bg-slate-950">
+              <img
+                src={photoDataUrl}
+                alt="Captured issue evidence preview"
+                className="h-full w-full object-contain"
+              />
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <DialogContent className="max-w-sm overflow-hidden p-0">
+          {/* Full-size preview dialog when tapping the compact thumbnail */}
+      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+        <DialogContent className="max-w-sm overflow-hidden p-0">
+          <DialogHeader className="px-4 pt-4 pb-2">
+            <DialogTitle className="text-sm">{attachedLabel}</DialogTitle>
+          </DialogHeader>
+          {photoDataUrl && (
+            <div className="max-h-[65dvh] w-full overflow-hidden bg-slate-950">
+              <img
+                src={photoDataUrl}
+                alt="Captured issue evidence preview"
+                className="h-full w-full object-contain"
+              />
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <DialogHeader className="px-4 pt-4 pb-2">
+            {/* Full-size preview dialog when tapping the compact thumbnail */}
+      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+        <DialogContent className="max-w-sm overflow-hidden p-0">
+          <DialogHeader className="px-4 pt-4 pb-2">
+            <DialogTitle className="text-sm">{attachedLabel}</DialogTitle>
+          </DialogHeader>
+          {photoDataUrl && (
+            <div className="max-h-[65dvh] w-full overflow-hidden bg-slate-950">
+              <img
+                src={photoDataUrl}
+                alt="Captured issue evidence preview"
+                className="h-full w-full object-contain"
+              />
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <DialogTitle className="text-base">{titleLabel}</DialogTitle>
+            {/* Full-size preview dialog when tapping the compact thumbnail */}
+      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+        <DialogContent className="max-w-sm overflow-hidden p-0">
+          <DialogHeader className="px-4 pt-4 pb-2">
+            <DialogTitle className="text-sm">{attachedLabel}</DialogTitle>
+          </DialogHeader>
+          {photoDataUrl && (
+            <div className="max-h-[65dvh] w-full overflow-hidden bg-slate-950">
+              <img
+                src={photoDataUrl}
+                alt="Captured issue evidence preview"
+                className="h-full w-full object-contain"
+              />
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <DialogDescription className="text-xs">
               {subtitleLabel}
             </DialogDescription>
           </DialogHeader>
