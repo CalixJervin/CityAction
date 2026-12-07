@@ -1,0 +1,19 @@
+{
+  "name": "Tuguegarao Civic Issue Tracker",
+  "short_name": "Tuguegarao Civic",
+  "description": "Report civic infrastructure issues, verify repairs, and track public tickets across Tuguegarao City's 49 barangays.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#047857",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
