@@ -130,6 +130,10 @@ npm run preview
 
 `npm run lint` performs the TypeScript no-emit check. `npm run build` runs the TypeScript project build and creates the production bundle in `dist/`.
 
+### Vercel deployment
+
+The project includes `vercel.json` with an SPA rewrite from non-file routes to `index.html`. This ensures direct visits and page refreshes at `/admin` load the React application instead of returning a Vercel 404.
+
 ## Project Structure
 
 ```text
