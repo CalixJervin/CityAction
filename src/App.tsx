@@ -85,7 +85,7 @@ export function App() {
   };
 
   return (
-    <div className="mx-auto flex h-dvh w-full max-w-md flex-col overflow-hidden bg-slate-50 sm:border-x sm:border-slate-200 sm:shadow-xl">
+    <div className="citizen-app mx-auto flex h-dvh w-full max-w-md flex-col overflow-hidden bg-slate-50 sm:border-x sm:border-slate-200 sm:shadow-xl">
       {/* TOP HEADER */}
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2.5">
         <div className="flex min-w-0 items-center gap-2.5">

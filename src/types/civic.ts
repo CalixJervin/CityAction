@@ -2,6 +2,19 @@ import type { Feature, FeatureCollection, Polygon } from "geojson";
 
 export type LanguageCode = "en" | "fil";
 
+export type IntakeChannel =
+  | "Citizen App"
+  | "Walk-In Desk"
+  | "Phone Call"
+  | "SMS Report"
+  | "Radio Relay";
+
+export type SlaHealth =
+  | "Not Started"
+  | "On Track"
+  | "Nearing Deadline"
+  | "Overdue";
+
 export type IssueCategory =
   | "Roads / Potholes"
   | "Drainage / Flooding"
@@ -90,8 +103,13 @@ export interface Ticket {
   rejection_reason: string | null;
   est_sla_label: string;
   created_at: string;
+  dispatched_at?: string | null;
   resolved_at: string | null;
+  nearest_landmark?: string | null;
+  dispatch_notes?: string | null;
+  dispute_rejection_reason?: string | null;
   is_proxy_submission: boolean;
+  intake_channel?: IntakeChannel;
   history: StatusHistoryEntry[];
 }
 
@@ -106,6 +124,20 @@ export interface SubmitTicketInput {
   mobile_number: string;
   reporter_name?: string;
   device_id: string;
+}
+
+export interface SubmitProxyTicketInput {
+  intake_channel: Exclude<IntakeChannel, "Citizen App">;
+  category: IssueCategory;
+  lat: number;
+  lng: number;
+  barangay_id: number;
+  barangay_name: string;
+  before_photo_url?: string;
+  description?: string;
+  mobile_number: string;
+  reporter_name?: string;
+  admin_name?: string;
 }
 
 export interface ReportDraft {

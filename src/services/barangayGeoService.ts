@@ -17,8 +17,40 @@ const barangayOptions: BarangayOption[] = barangayCollection.features
   }))
   .sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
 
+export interface BarangayCentroidLabel {
+  psgcCode: number;
+  name: string;
+  lng: number;
+  lat: number;
+  isCompactCentro: boolean;
+}
+
+const barangayCentroids: BarangayCentroidLabel[] =
+  barangayCollection.features.map((feature) => {
+    const ring = feature.geometry.coordinates[0] ?? [];
+    const len = Math.max(1, ring.length - 1);
+    let sumLng = 0;
+    let sumLat = 0;
+    for (let i = 0; i < len; i++) {
+      sumLng += ring[i][0];
+      sumLat += ring[i][1];
+    }
+    const name = feature.properties.adm4_en;
+    return {
+      psgcCode: feature.properties.adm4_psgc,
+      name,
+      lng: sumLng / len,
+      lat: sumLat / len,
+      isCompactCentro: name.startsWith("Centro "),
+    };
+  });
+
 export function getBarangayFeatureCollection(): BarangayFeatureCollection {
   return barangayCollection;
+}
+
+export function getBarangayCentroids(): BarangayCentroidLabel[] {
+  return barangayCentroids;
 }
 
 export function getAllBarangays(): BarangayOption[] {
@@ -35,7 +67,6 @@ export function getBarangayByCode(
 /**
  * Offline spatial lookup using @turf/boolean-point-in-polygon against
  * Tuguegarao City's 49 PSGC barangay boundaries.
- * Returns null if [lng, lat] falls outside all mapped polygons.
  */
 export function detectBarangayAtPoint(
   lng: number,
@@ -55,7 +86,6 @@ export function detectBarangayAtPoint(
 
 /**
  * Geodesic distance in meters between two [lng, lat] points.
- * Mirrors PostGIS ST_Distance / ST_DWithin semantics on ticket_location.
  */
 export function distanceMeters(
   lng1: number,

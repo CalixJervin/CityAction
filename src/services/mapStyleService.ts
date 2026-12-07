@@ -1,11 +1,16 @@
 import maplibregl, { type StyleSpecification } from "maplibre-gl";
 import { PMTiles, Protocol, TileType } from "pmtiles";
-import { getBarangayFeatureCollection } from "@/services/barangayGeoService";
+import {
+  getBarangayCentroids,
+  getBarangayFeatureCollection,
+} from "@/services/barangayGeoService";
 
 export const PMTILES_PUBLIC_PATH = "/tiles/tuguegarao.pmtiles";
 export const PMTILES_PROTOCOL_URL = `pmtiles://${PMTILES_PUBLIC_PATH}`;
 export const OPENFREEMAP_POSITRON_STYLE_URL =
   "https://tiles.openfreemap.org/styles/positron";
+export const OPENFREEMAP_LIBERTY_STYLE_URL =
+  "https://tiles.openfreemap.org/styles/liberty";
 
 let protocolRegistered = false;
 
@@ -21,45 +26,108 @@ export interface ResolvedMapStyle {
   sourceMode: "pmtiles" | "openfreemap" | "offline-geojson";
 }
 
-function createBarangayOverlaySourcesAndLayers() {
+function createBarangayOverlaySourcesAndLayers(includeSymbolLabels: boolean) {
   const barangays = getBarangayFeatureCollection();
-  return {
-    sources: {
-      "tuguegarao-barangays": {
-        type: "geojson" as const,
-        data: barangays,
+  const centroids = getBarangayCentroids();
+
+  const sources: NonNullable<StyleSpecification["sources"]> = {
+    "tuguegarao-barangays": {
+      type: "geojson",
+      data: barangays,
+    },
+    ...(includeSymbolLabels
+      ? {
+          "tuguegarao-barangay-centroids": {
+            type: "geojson",
+            data: {
+              type: "FeatureCollection",
+              features: centroids.map((c) => ({
+                type: "Feature",
+                geometry: { type: "Point", coordinates: [c.lng, c.lat] },
+                properties: {
+                  name: c.name.toUpperCase(),
+                  minzoom: c.isCompactCentro ? 13.9 : 11.8,
+                },
+              })),
+            },
+          },
+        }
+      : {}),
+  };
+
+  const layers: StyleSpecification["layers"] = [
+    {
+      id: "barangay-fill",
+      type: "fill",
+      source: "tuguegarao-barangays",
+      paint: {
+        "fill-color": "#0f766e",
+        "fill-opacity": 0.035,
       },
     },
-    layers: [
-      {
-        id: "barangay-fill",
-        type: "fill" as const,
-        source: "tuguegarao-barangays",
-        paint: {
-          "fill-color": "#059669",
-          "fill-opacity": 0.05,
-        },
+    {
+      id: "barangay-outline",
+      type: "line",
+      source: "tuguegarao-barangays",
+      paint: {
+        "line-color": "#0f766e",
+        "line-width": 1.35,
+        "line-opacity": 0.55,
+        "line-dasharray": [3, 2],
       },
-      {
-        id: "barangay-outline",
-        type: "line" as const,
-        source: "tuguegarao-barangays",
-        paint: {
-          "line-color": "#047857",
-          "line-width": 1.4,
-          "line-opacity": 0.55,
-          "line-dasharray": [2, 2],
-        },
-      },
-    ],
-  };
+    },
+    ...(includeSymbolLabels
+      ? ([
+          {
+            id: "barangay-labels-outer",
+            type: "symbol",
+            source: "tuguegarao-barangay-centroids",
+            minzoom: 11.8,
+            filter: ["<=", ["get", "minzoom"], 12],
+            layout: {
+              "text-field": ["get", "name"],
+              "text-font": ["Noto Sans Bold"],
+              "text-size": 10.5,
+              "text-letter-spacing": 0.06,
+              "text-allow-overlap": false,
+            },
+            paint: {
+              "text-color": "rgba(15, 41, 66, 0.72)",
+              "text-halo-color": "rgba(255, 255, 255, 0.92)",
+              "text-halo-width": 1.5,
+            },
+          },
+          {
+            id: "barangay-labels-centro",
+            type: "symbol",
+            source: "tuguegarao-barangay-centroids",
+            minzoom: 13.9,
+            filter: [">", ["get", "minzoom"], 12],
+            layout: {
+              "text-field": ["get", "name"],
+              "text-font": ["Noto Sans Bold"],
+              "text-size": 9.5,
+              "text-letter-spacing": 0.05,
+              "text-allow-overlap": false,
+            },
+            paint: {
+              "text-color": "rgba(15, 41, 66, 0.72)",
+              "text-halo-color": "rgba(255, 255, 255, 0.92)",
+              "text-halo-width": 1.5,
+            },
+          },
+        ] satisfies StyleSpecification["layers"])
+      : []),
+  ];
+
+  return { sources, layers };
 }
 
-function buildOfflineBarangayOnlyStyle(): StyleSpecification {
-  const overlay = createBarangayOverlaySourcesAndLayers();
+function buildOfflineBarangayOnlyStyle(isAdmin: boolean): StyleSpecification {
+  const overlay = createBarangayOverlaySourcesAndLayers(false);
   return {
     version: 8,
-    name: "Tuguegarao Offline Barangay Fallback",
+    name: "Tuguegarao Offline Fallback",
     sources: {
       ...overlay.sources,
     },
@@ -71,31 +139,72 @@ function buildOfflineBarangayOnlyStyle(): StyleSpecification {
           "background-color": "#f1f5f9",
         },
       },
-      ...overlay.layers,
+      ...(isAdmin
+        ? overlay.layers
+        : [
+            {
+              id: "barangay-outline-minimal",
+              type: "line" as const,
+              source: "tuguegarao-barangays",
+              paint: {
+                "line-color": "#cbd5e1",
+                "line-width": 1,
+              },
+            },
+          ]),
     ],
   };
 }
 
-async function fetchOpenFreeMapPositronStyle(): Promise<StyleSpecification> {
-  const res = await fetch(OPENFREEMAP_POSITRON_STYLE_URL);
+async function fetchOpenFreeMapStyle(
+  isAdmin: boolean
+): Promise<StyleSpecification> {
+  const styleUrl = isAdmin
+    ? OPENFREEMAP_LIBERTY_STYLE_URL
+    : OPENFREEMAP_POSITRON_STYLE_URL;
+
+  const res = await fetch(styleUrl);
   if (!res.ok) {
     throw new Error(`OpenFreeMap style fetch failed: ${res.status}`);
   }
   const baseStyle = (await res.json()) as StyleSpecification;
-  const overlay = createBarangayOverlaySourcesAndLayers();
+  if (!isAdmin) {
+    return baseStyle;
+  }
 
+  const tunedLayers = (baseStyle.layers ?? []).map((layer) => {
+    if (layer.id === "poi_r1") {
+      return { ...layer, minzoom: 13 };
+    }
+    if (layer.id === "poi_r7") {
+      return { ...layer, minzoom: 14 };
+    }
+    if (layer.id === "highway-name-minor") {
+      return { ...layer, minzoom: 13.8 };
+    }
+    return layer;
+  });
+
+  const overlay = createBarangayOverlaySourcesAndLayers(
+    Boolean(baseStyle.glyphs)
+  );
   return {
     ...baseStyle,
     sources: {
       ...baseStyle.sources,
       ...overlay.sources,
     },
-    layers: [...(baseStyle.layers ?? []), ...overlay.layers],
+    layers: [...tunedLayers, ...overlay.layers],
   };
 }
 
-function buildPmtilesStyle(tileType: TileType): StyleSpecification {
-  const overlay = createBarangayOverlaySourcesAndLayers();
+function buildPmtilesStyle(
+  tileType: TileType,
+  isAdmin: boolean
+): StyleSpecification {
+  const overlay = isAdmin
+    ? createBarangayOverlaySourcesAndLayers(false)
+    : { sources: {}, layers: [] };
 
   if (
     tileType === TileType.Png ||
@@ -130,7 +239,6 @@ function buildPmtilesStyle(tileType: TileType): StyleSpecification {
     };
   }
 
-  // Vector MVT PMTiles style (OpenMapTiles / Protomaps compatible base layers)
   return {
     version: 8,
     name: "Tuguegarao Offline Vector PMTiles",
@@ -187,18 +295,20 @@ function buildPmtilesStyle(tileType: TileType): StyleSpecification {
   };
 }
 
-let cachedOnlineOrPmtilesStyle: ResolvedMapStyle | null = null;
+const styleCache: Partial<Record<"citizen" | "admin", ResolvedMapStyle>> = {};
 
 /**
- * 1. Tries local /tiles/tuguegarao.pmtiles via pmtiles:// (offline-capable).
- * 2. Falls back to keyless OpenFreeMap Positron vector style when online.
- * 3. Falls back to pure local 49-barangay GeoJSON style when offline.
+ * Resolves the MapLibre style for either Citizen (clean/minimal) or Admin
+ * (Liberty POI/streets + WebGL dashed 49-barangay borders & labels).
  */
-export async function resolveTuguegaraoMapStyle(): Promise<ResolvedMapStyle> {
+export async function resolveTuguegaraoMapStyle(
+  isAdmin = false
+): Promise<ResolvedMapStyle> {
   ensurePmtilesProtocol();
+  const cacheKey = isAdmin ? "admin" : "citizen";
 
-  if (cachedOnlineOrPmtilesStyle) {
-    return cachedOnlineOrPmtilesStyle;
+  if (styleCache[cacheKey]) {
+    return styleCache[cacheKey]!;
   }
 
   try {
@@ -208,27 +318,27 @@ export async function resolveTuguegaraoMapStyle(): Promise<ResolvedMapStyle> {
       const archive = new PMTiles(PMTILES_PUBLIC_PATH);
       const header = await archive.getHeader();
       const resolved: ResolvedMapStyle = {
-        style: buildPmtilesStyle(header.tileType),
+        style: buildPmtilesStyle(header.tileType, isAdmin),
         sourceMode: "pmtiles",
       };
-      cachedOnlineOrPmtilesStyle = resolved;
+      styleCache[cacheKey] = resolved;
       return resolved;
     }
   } catch {
-    // .pmtiles not present yet -> try OpenFreeMap keyless vector fallback
+    // .pmtiles not present yet -> fall back to OpenFreeMap
   }
 
   try {
-    const style = await fetchOpenFreeMapPositronStyle();
+    const style = await fetchOpenFreeMapStyle(isAdmin);
     const resolved: ResolvedMapStyle = {
       style,
       sourceMode: "openfreemap",
     };
-    cachedOnlineOrPmtilesStyle = resolved;
+    styleCache[cacheKey] = resolved;
     return resolved;
   } catch {
     return {
-      style: buildOfflineBarangayOnlyStyle(),
+      style: buildOfflineBarangayOnlyStyle(isAdmin),
       sourceMode: "offline-geojson",
     };
   }

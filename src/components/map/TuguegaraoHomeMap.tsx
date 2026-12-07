@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
-import maplibregl from "maplibre-gl";
-import { LocateFixed, Maximize2, MapPin } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type maplibregl from "maplibre-gl";
+import { LocateFixed, MapPin, Maximize2 } from "lucide-react";
+import { TuguegaraoMap } from "@/components/map/TuguegaraoMap";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { TUGUEGARAO_DEFAULT_ZOOM } from "@/constants/civic";
-import { resolveTuguegaraoMapStyle } from "@/services/mapStyleService";
 import { cn } from "@/lib/utils";
 
 interface TuguegaraoHomeMapProps {
@@ -16,6 +16,7 @@ interface TuguegaraoHomeMapProps {
   dragHintLabel: string;
   className?: string;
   isFullscreen?: boolean;
+  isAdmin?: boolean;
 }
 
 export function TuguegaraoHomeMap({
@@ -27,8 +28,8 @@ export function TuguegaraoHomeMap({
   dragHintLabel,
   className,
   isFullscreen = false,
+  isAdmin = false,
 }: TuguegaraoHomeMapProps) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const onCenterChangeRef = useRef(onCenterChange);
   const lastEmittedRef = useRef<{ lng: number; lat: number }>({ lng, lat });
@@ -37,61 +38,27 @@ export function TuguegaraoHomeMap({
 
   onCenterChangeRef.current = onCenterChange;
 
-  useEffect(() => {
-    let cancelled = false;
-    let mapInstance: maplibregl.Map | null = null;
+  const handleMapLoad = useCallback((mapInstance: maplibregl.Map) => {
+    mapRef.current = mapInstance;
+    setMapReady(true);
+    const center = mapInstance.getCenter();
+    lastEmittedRef.current = { lng: center.lng, lat: center.lat };
+    onCenterChangeRef.current(center.lng, center.lat);
+  }, []);
 
-    async function init() {
-      if (!containerRef.current) return;
-      const { style } = await resolveTuguegaraoMapStyle();
-      if (cancelled || !containerRef.current) return;
-
-      mapInstance = new maplibregl.Map({
-        container: containerRef.current,
-        style,
-        center: [lng, lat],
-        zoom: isFullscreen ? 15.5 : TUGUEGARAO_DEFAULT_ZOOM,
-        attributionControl: false,
-      });
-
-      mapRef.current = mapInstance;
-
-      mapInstance.on("load", () => {
-        if (cancelled) return;
-        setMapReady(true);
-        const center = mapInstance!.getCenter();
-        lastEmittedRef.current = { lng: center.lng, lat: center.lat };
-        onCenterChangeRef.current(center.lng, center.lat);
-      });
-
-      mapInstance.on("moveend", () => {
-        if (!mapInstance) return;
-        const center = mapInstance.getCenter();
-        const prev = lastEmittedRef.current;
-        if (
-          Math.abs(center.lng - prev.lng) > 1e-6 ||
-          Math.abs(center.lat - prev.lat) > 1e-6
-        ) {
-          lastEmittedRef.current = { lng: center.lng, lat: center.lat };
-          onCenterChangeRef.current(center.lng, center.lat);
-        }
-      });
+  const handleMoveEnd = useCallback((mapInstance: maplibregl.Map) => {
+    const center = mapInstance.getCenter();
+    const prev = lastEmittedRef.current;
+    if (
+      Math.abs(center.lng - prev.lng) > 1e-6 ||
+      Math.abs(center.lat - prev.lat) > 1e-6
+    ) {
+      lastEmittedRef.current = { lng: center.lng, lat: center.lat };
+      onCenterChangeRef.current(center.lng, center.lat);
     }
+  }, []);
 
-    init();
-
-    return () => {
-      cancelled = true;
-      mapRef.current = null;
-      if (mapInstance) {
-        mapInstance.remove();
-      }
-    };
-    // Initialize once per mount; external coordinate jumps are synced below
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isFullscreen]);
-
-  // Sync map center if coordinates were updated externally (e.g., returning from fullscreen drawer)
+  // Sync map center if coordinates were updated externally
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
@@ -133,7 +100,13 @@ export function TuguegaraoHomeMap({
         className
       )}
     >
-      <div ref={containerRef} className="h-full w-full" />
+      <TuguegaraoMap
+        isAdmin={isAdmin}
+        center={[lng, lat]}
+        zoom={isFullscreen ? 15.5 : TUGUEGARAO_DEFAULT_ZOOM}
+        onMapLoad={handleMapLoad}
+        onMoveEnd={handleMoveEnd}
+      />
 
       {/* Fixed non-movable center pin: citizens drag the map underneath */}
       <div

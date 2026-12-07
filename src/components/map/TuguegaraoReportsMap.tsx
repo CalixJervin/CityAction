@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState } from "react";
-import maplibregl from "maplibre-gl";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type maplibregl from "maplibre-gl";
+import type { FeatureCollection, Point } from "geojson";
 import { LocateFixed, Minus, Plus } from "lucide-react";
+import { TuguegaraoMap } from "@/components/map/TuguegaraoMap";
 import { Button } from "@/components/ui/button";
 import {
   STATUS_COLORS,
   TUGUEGARAO_CENTER,
   TUGUEGARAO_DEFAULT_ZOOM,
 } from "@/constants/civic";
-import { resolveTuguegaraoMapStyle } from "@/services/mapStyleService";
 import type { Ticket } from "@/types/civic";
 
 interface TuguegaraoReportsMapProps {
@@ -21,6 +22,11 @@ interface TuguegaraoReportsMapProps {
   explorePrompt: string;
 }
 
+const SOURCE_ID = "citizen-reports-source";
+const SELECTED_RING_LAYER_ID = "citizen-reports-selected-ring";
+const CIRCLES_LAYER_ID = "citizen-reports-circles";
+const COUNTS_LAYER_ID = "citizen-reports-counts";
+
 export function TuguegaraoReportsMap({
   tickets,
   selectedTicketId,
@@ -31,123 +37,134 @@ export function TuguegaraoReportsMap({
   verifyLabel,
   explorePrompt,
 }: TuguegaraoReportsMapProps) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
-  const markersRef = useRef<maplibregl.Marker[]>([]);
+  const ticketsRef = useRef(tickets);
   const onSelectTicketRef = useRef(onSelectTicket);
   const [mapReady, setMapReady] = useState(false);
   const [zoomPercent, setZoomPercent] = useState(100);
   const [locating, setLocating] = useState(false);
 
+  ticketsRef.current = tickets;
   onSelectTicketRef.current = onSelectTicket;
 
-  useEffect(() => {
-    let cancelled = false;
-    let mapInstance: maplibregl.Map | null = null;
+  const geojsonData = useMemo<FeatureCollection<Point>>(() => {
+    return {
+      type: "FeatureCollection",
+      features: tickets.map((ticket) => ({
+        type: "Feature",
+        geometry: {
+          type: "Point",
+          coordinates: [ticket.lng, ticket.lat],
+        },
+        properties: {
+          ticket_id: ticket.ticket_id,
+          confirmation_count: ticket.confirmation_count,
+          status_hex: STATUS_COLORS[ticket.status]?.hex ?? "#0369a1",
+          is_own: ticket.reporter_device_id === deviceId,
+          is_selected: ticket.ticket_id === selectedTicketId,
+        },
+      })),
+    };
+  }, [tickets, deviceId, selectedTicketId]);
 
-    async function init() {
-      if (!containerRef.current) return;
-      const { style } = await resolveTuguegaraoMapStyle();
-      if (cancelled || !containerRef.current) return;
-
-      mapInstance = new maplibregl.Map({
-        container: containerRef.current,
-        style,
-        center: TUGUEGARAO_CENTER,
-        zoom: 13.6,
-        attributionControl: false,
-      });
-
+  const handleMapLoad = useCallback(
+    (mapInstance: maplibregl.Map) => {
       mapRef.current = mapInstance;
 
-      mapInstance.on("load", () => {
-        if (cancelled) return;
-        setMapReady(true);
+      mapInstance.addSource(SOURCE_ID, {
+        type: "geojson",
+        data: geojsonData,
       });
 
-      mapInstance.on("zoom", () => {
-        if (!mapInstance) return;
-        const pct = Math.round((mapInstance.getZoom() / 13.6) * 100);
-        setZoomPercent(pct);
+      mapInstance.addLayer({
+        id: SELECTED_RING_LAYER_ID,
+        type: "circle",
+        source: SOURCE_ID,
+        filter: ["==", ["get", "is_selected"], true],
+        paint: {
+          "circle-radius": 16,
+          "circle-color": "transparent",
+          "circle-stroke-width": 2.5,
+          "circle-stroke-color": "#0f2942",
+        },
       });
-    }
 
-    init();
+      mapInstance.addLayer({
+        id: CIRCLES_LAYER_ID,
+        type: "circle",
+        source: SOURCE_ID,
+        paint: {
+          "circle-radius": ["case", ["get", "is_selected"], 12.5, 11],
+          "circle-color": ["get", "status_hex"],
+          "circle-stroke-width": ["case", ["get", "is_own"], 2.5, 1.75],
+          "circle-stroke-color": [
+            "case",
+            ["get", "is_own"],
+            "#0f172a",
+            "#ffffff",
+          ],
+          "circle-opacity": 0.96,
+        },
+      });
 
-    return () => {
-      cancelled = true;
-      markersRef.current.forEach((m) => m.remove());
-      markersRef.current = [];
-      mapRef.current = null;
-      if (mapInstance) mapInstance.remove();
-    };
+      if (mapInstance.getStyle().glyphs) {
+        mapInstance.addLayer({
+          id: COUNTS_LAYER_ID,
+          type: "symbol",
+          source: SOURCE_ID,
+          layout: {
+            "text-field": ["to-string", ["get", "confirmation_count"]],
+            "text-font": ["Noto Sans Bold"],
+            "text-size": 10.5,
+            "text-allow-overlap": true,
+            "text-ignore-placement": true,
+          },
+          paint: {
+            "text-color": "#ffffff",
+          },
+        });
+      }
+
+      mapInstance.on("click", CIRCLES_LAYER_ID, (e) => {
+        const clickedId = e.features?.[0]?.properties?.ticket_id as
+          | string
+          | undefined;
+        if (!clickedId) return;
+        const found = ticketsRef.current.find(
+          (tk) => tk.ticket_id === clickedId
+        );
+        if (found) onSelectTicketRef.current(found);
+      });
+
+      mapInstance.on("mouseenter", CIRCLES_LAYER_ID, () => {
+        mapInstance.getCanvas().style.cursor = "pointer";
+      });
+      mapInstance.on("mouseleave", CIRCLES_LAYER_ID, () => {
+        mapInstance.getCanvas().style.cursor = "";
+      });
+
+      setMapReady(true);
+    },
+    // Source/layers initialize once on load; data updates are pushed via setData below
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+
+  const handleZoom = useCallback((mapInstance: maplibregl.Map) => {
+    const pct = Math.round((mapInstance.getZoom() / 13.6) * 100);
+    setZoomPercent(pct);
   }, []);
 
-  // Render / update status-colored markers with confirmation_count & device_id outline
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
-
-    markersRef.current.forEach((m) => m.remove());
-    markersRef.current = [];
-
-    for (const ticket of tickets) {
-      const isOwn = ticket.reporter_device_id === deviceId;
-      const isSelected = ticket.ticket_id === selectedTicketId;
-      const statusHex = STATUS_COLORS[ticket.status]?.hex ?? "#0ea5e9";
-
-      const el = document.createElement("button");
-      el.type = "button";
-      el.setAttribute(
-        "aria-label",
-        `${ticket.ticket_id} - ${ticket.status} (${ticket.confirmation_count})`
-      );
-
-      const sizePx = ticket.confirmation_count >= 10 ? 34 : 30;
-      el.style.width = `${sizePx}px`;
-      el.style.height = `${sizePx}px`;
-      el.style.borderRadius = "9999px";
-      el.style.backgroundColor = statusHex;
-      el.style.color = "#ffffff";
-      el.style.fontWeight = "700";
-      el.style.fontSize = "12px";
-      el.style.display = "flex";
-      el.style.alignItems = "center";
-      el.style.justifyContent = "center";
-      el.style.cursor = "pointer";
-      el.style.transition = "transform 150ms ease, box-shadow 150ms ease";
-
-      // Own-report highlighting: outlined pin style (rule: distinguished via device_id)
-      if (isOwn) {
-        el.style.border = "2.5px solid #ffffff";
-        el.style.boxShadow = isSelected
-          ? "0 0 0 3px #0f172a, 0 4px 10px rgba(0,0,0,0.28)"
-          : "0 0 0 2px #0f172a, 0 2px 6px rgba(0,0,0,0.22)";
-      } else {
-        el.style.border = "2px solid #ffffff";
-        el.style.boxShadow = isSelected
-          ? "0 0 0 3px #047857, 0 4px 10px rgba(0,0,0,0.25)"
-          : "0 2px 6px rgba(0,0,0,0.22)";
-      }
-
-      if (isSelected) {
-        el.style.transform = "scale(1.16)";
-        el.style.zIndex = "20";
-      }
-
-      el.textContent = String(ticket.confirmation_count);
-
-      el.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        onSelectTicketRef.current(ticket);
-      });
-
-      const marker = new maplibregl.Marker({ element: el })
-        .setLngLat([ticket.lng, ticket.lat])
-        .addTo(map);
-      markersRef.current.push(marker);
+    const src = map.getSource(SOURCE_ID) as
+      | maplibregl.GeoJSONSource
+      | undefined;
+    if (src) {
+      src.setData(geojsonData);
     }
-  }, [tickets, selectedTicketId, deviceId, mapReady]);
+  }, [geojsonData, mapReady]);
 
   // Center map on selected ticket
   useEffect(() => {
@@ -158,7 +175,7 @@ export function TuguegaraoReportsMap({
       map.flyTo({
         center: [target.lng, target.lat],
         zoom: Math.max(map.getZoom(), TUGUEGARAO_DEFAULT_ZOOM),
-        duration: 500,
+        duration: 450,
       });
     }
   }, [selectedTicketId, tickets, mapReady]);
@@ -174,7 +191,7 @@ export function TuguegaraoReportsMap({
         mapRef.current?.flyTo({
           center: [pos.coords.longitude, pos.coords.latitude],
           zoom: 15,
-          duration: 600,
+          duration: 500,
         });
       },
       () => setLocating(false),
@@ -185,7 +202,13 @@ export function TuguegaraoReportsMap({
   return (
     <div className="relative flex flex-col border-b border-slate-200 bg-white">
       <div className="relative h-[32dvh] min-h-[190px] max-h-[265px] w-full bg-slate-100">
-        <div ref={containerRef} className="h-full w-full" />
+        <TuguegaraoMap
+          isAdmin={false}
+          center={TUGUEGARAO_CENTER}
+          zoom={13.6}
+          onMapLoad={handleMapLoad}
+          onZoom={handleZoom}
+        />
 
         {/* Top-left Use my location */}
         <Button
@@ -194,14 +217,14 @@ export function TuguegaraoReportsMap({
           variant="secondary"
           onClick={handleUseMyLocation}
           disabled={locating}
-          className="absolute top-2.5 left-2.5 z-10 h-8 gap-1.5 rounded-full bg-white/95 px-3 text-xs font-medium text-emerald-700 shadow-sm hover:bg-white"
+          className="absolute top-2.5 left-2.5 z-10 h-8 gap-1.5 rounded-full bg-white/95 px-3 text-xs font-medium text-emerald-800 shadow-sm hover:bg-white"
         >
           <LocateFixed className="h-3.5 w-3.5" />
           {locating ? "..." : useMyLocationLabel}
         </Button>
 
         {/* Top-right Zoom pill (- 100% +) */}
-        <div className="absolute top-2.5 right-2.5 z-10 flex items-center rounded-full bg-white/95 p-0.5 shadow-sm border border-slate-200">
+        <div className="absolute top-2.5 right-2.5 z-10 flex items-center rounded-full border border-slate-200 bg-white/95 p-0.5 shadow-sm">
           <Button
             type="button"
             size="icon"
@@ -228,7 +251,7 @@ export function TuguegaraoReportsMap({
         </div>
       </div>
 
-      {/* Map footer bar matching wireframe */}
+      {/* Map footer bar */}
       <div className="flex items-center justify-between gap-2 bg-white px-3.5 py-2 text-xs">
         <div className="min-w-0">
           <p className="truncate font-semibold text-slate-900">
@@ -245,7 +268,7 @@ export function TuguegaraoReportsMap({
             {yourPinLabel}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-teal-500" />
+            <span className="h-2.5 w-2.5 rounded-full bg-[#0f766e]" />
             {verifyLabel}
           </span>
         </div>

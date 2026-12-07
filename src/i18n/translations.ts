@@ -88,6 +88,8 @@ export const TRANSLATIONS = {
     explorePrompt: "Drag or zoom map to explore",
     selectQuickOrPin:
       "Tap a pin on the map, select a recent chip above, or search by ticket number.",
+    moreChips: "more",
+    showLessChips: "Show less",
   },
   fil: {
     homeHeaderTitle: "Mag-ulat ng Isyu",
@@ -180,6 +182,8 @@ export const TRANSLATIONS = {
     explorePrompt: "Igalaw o i-zoom ang mapa para maghanap",
     selectQuickOrPin:
       "Pindutin ang pin sa mapa, pumili sa itaas, o maghanap gamit ang ticket number.",
+    moreChips: "pa",
+    showLessChips: "Itago",
   },
 } as const;
 

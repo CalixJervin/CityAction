@@ -8,49 +8,80 @@ export const VERIFICATION_RADIUS_METERS = 75;
 export const TUGUEGARAO_CENTER: [number, number] = [121.727, 17.6132];
 export const TUGUEGARAO_DEFAULT_ZOOM = 14.2;
 
+export const CITY_OFFICES: Array<{
+  id: string;
+  name: string;
+  fullName: string;
+}> = [
+  {
+    id: "city-eng",
+    name: "City Engineering",
+    fullName: "City Engineering Office",
+  },
+  {
+    id: "cenro",
+    name: "CENRO",
+    fullName: "CENRO (Environment & Natural Resources)",
+  },
+  {
+    id: "posu",
+    name: "POSU",
+    fullName: "POSU (Public Order & Safety)",
+  },
+];
+
 export const CATEGORY_CONFIG: Array<{
   value: IssueCategory;
   slaLabel: string;
+  slaHours: number;
   typicalOffice: string;
 }> = [
   {
     value: "Roads / Potholes",
     slaLabel: "5 days",
+    slaHours: 120,
     typicalOffice: "City Engineering",
   },
   {
     value: "Drainage / Flooding",
     slaLabel: "24 hours",
+    slaHours: 24,
     typicalOffice: "City Engineering / CENRO",
   },
   {
     value: "Streetlights",
     slaLabel: "48 hours",
+    slaHours: 48,
     typicalOffice: "City Engineering",
   },
   {
     value: "Garbage / Solid Waste",
     slaLabel: "24 hours",
+    slaHours: 24,
     typicalOffice: "CENRO",
   },
   {
     value: "Illegal Dumping",
     slaLabel: "48 hours",
+    slaHours: 48,
     typicalOffice: "CENRO",
   },
   {
     value: "Water / Sewerage",
     slaLabel: "24 hours",
+    slaHours: 24,
     typicalOffice: "City Engineering / POSU",
   },
   {
     value: "Public Infrastructure / Public Facilities",
     slaLabel: "5 days",
+    slaHours: 120,
     typicalOffice: "City Engineering / POSU",
   },
   {
     value: "Environment",
     slaLabel: "72 hours",
+    slaHours: 72,
     typicalOffice: "CENRO",
   },
 ];
@@ -63,43 +94,43 @@ export const STATUS_COLORS: Record<
   }
 > = {
   "Submitted / Pending": {
-    hex: "#f59e0b",
-    badgeClass: "bg-amber-100 text-amber-800 border-amber-300",
+    hex: "#b45309",
+    badgeClass: "bg-amber-50 text-amber-800 border-amber-300",
   },
   Verified: {
-    hex: "#0ea5e9",
-    badgeClass: "bg-sky-100 text-sky-800 border-sky-300",
+    hex: "#0369a1",
+    badgeClass: "bg-sky-50 text-sky-800 border-sky-300",
   },
   "Dispatched to [Office]": {
-    hex: "#6366f1",
-    badgeClass: "bg-indigo-100 text-indigo-800 border-indigo-300",
+    hex: "#1e40af",
+    badgeClass: "bg-blue-50 text-blue-900 border-blue-300",
   },
   "In Progress": {
-    hex: "#8b5cf6",
-    badgeClass: "bg-violet-100 text-violet-800 border-violet-300",
+    hex: "#4338ca",
+    badgeClass: "bg-indigo-50 text-indigo-800 border-indigo-300",
   },
   "Work Completed": {
-    hex: "#14b8a6",
-    badgeClass: "bg-teal-100 text-teal-800 border-teal-300",
+    hex: "#0f766e",
+    badgeClass: "bg-teal-50 text-teal-800 border-teal-300",
   },
   "Pending Verification": {
-    hex: "#0d9488",
-    badgeClass: "bg-teal-100 text-teal-900 border-teal-400",
+    hex: "#0f766e",
+    badgeClass: "bg-teal-50 text-teal-900 border-teal-400",
   },
   Resolved: {
-    hex: "#10b981",
-    badgeClass: "bg-emerald-100 text-emerald-800 border-emerald-300",
+    hex: "#15803d",
+    badgeClass: "bg-emerald-50 text-emerald-800 border-emerald-300",
   },
   Rejected: {
-    hex: "#ef4444",
-    badgeClass: "bg-rose-100 text-rose-800 border-rose-300",
+    hex: "#9f1239",
+    badgeClass: "bg-rose-50 text-rose-800 border-rose-300",
   },
   "Reopened / Disputed": {
-    hex: "#f97316",
-    badgeClass: "bg-orange-100 text-orange-800 border-orange-300",
+    hex: "#c2410c",
+    badgeClass: "bg-orange-50 text-orange-800 border-orange-300",
   },
   Archived: {
-    hex: "#64748b",
+    hex: "#475569",
     badgeClass: "bg-slate-100 text-slate-700 border-slate-300",
   },
 };

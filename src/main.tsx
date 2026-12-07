@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import App from "./App.tsx";
+import AdminApp from "./admin/AdminApp.tsx";
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
@@ -11,8 +12,8 @@ if ("serviceWorker" in navigator) {
   });
 }
 
+const isAdminRoute = window.location.pathname.startsWith("/admin");
+
 createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>
+  <StrictMode>{isAdminRoute ? <AdminApp /> : <App />}</StrictMode>
 );

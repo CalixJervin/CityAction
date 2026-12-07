@@ -78,6 +78,11 @@ export function ReportsTab({
   const [pendingAfterPhoto, setPendingAfterPhoto] = useState<string | null>(
     null
   );
+  const [showAllChips, setShowAllChips] = useState(false);
+  const [enlargedPhoto, setEnlargedPhoto] = useState<{
+    src: string;
+    label: string;
+  } | null>(null);
 
   useEffect(() => {
     if (initialSelectedTicketId) {
@@ -95,6 +100,22 @@ export function ReportsTab({
     }
     return null;
   }, [tickets, selectedTicketId, searchQuery, deviceId]);
+
+  const sortedTickets = useMemo(
+    () =>
+      [...tickets].sort(
+        (left, right) =>
+          Date.parse(right.created_at) - Date.parse(left.created_at)
+      ),
+    [tickets]
+  );
+
+  const visibleChips = useMemo(() => {
+    if (showAllChips || sortedTickets.length <= 5) {
+      return sortedTickets;
+    }
+    return sortedTickets.slice(0, 5);
+  }, [sortedTickets, showAllChips]);
 
   const handleSelectTicket = (ticket: Ticket) => {
     setSelectedTicketId(ticket.ticket_id);
@@ -184,12 +205,17 @@ export function ReportsTab({
           )}
         </div>
 
-        {/* Quick ticket chips when no ticket is active */}
-        {!activeTicket && !searchQuery.trim() && (
-          <div className="mt-2.5 flex gap-1.5 overflow-x-auto pb-0.5">
-            {tickets.slice(0, 6).map((tk) => {
+        {/* 6 quick ticket chips below search (5 tickets + 6th toggle chip) */}
+        {!activeTicket && !searchQuery.trim() && sortedTickets.length > 0 && (
+          <div
+            className={cn(
+              "mt-2.5 flex gap-1.5 pb-0.5",
+              showAllChips ? "flex-wrap" : "overflow-x-auto"
+            )}
+          >
+            {visibleChips.map((tk) => {
               const shortCode = tk.ticket_id.replace("TUG-2026-", "#");
-              const dotHex = STATUS_COLORS[tk.status]?.hex ?? "#64748b";
+              const dotHex = STATUS_COLORS[tk.status]?.hex ?? "#475569";
               return (
                 <button
                   key={tk.ticket_id}
@@ -205,6 +231,18 @@ export function ReportsTab({
                 </button>
               );
             })}
+
+            {sortedTickets.length > 5 && (
+              <button
+                type="button"
+                onClick={() => setShowAllChips((prev) => !prev)}
+                className="inline-flex shrink-0 items-center rounded-full border border-slate-300 bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200"
+              >
+                {showAllChips
+                  ? copy.showLessChips
+                  : `+${sortedTickets.length - 5} ${copy.moreChips}`}
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -290,16 +328,36 @@ export function ReportsTab({
                       {remainingDaysBeforeArchive(activeTicket.resolved_at)}{" "}
                       more days before archiving.
                     </p>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleDispute(activeTicket.ticket_id)}
-                      className="h-9 w-full gap-1.5 border-amber-400 bg-white text-xs font-semibold text-amber-900 hover:bg-amber-100"
-                    >
-                      <AlertTriangle className="h-3.5 w-3.5" />
-                      {copy.disputeBannerBtn}
-                    </Button>
+                    {activeTicket.reporter_device_id === deviceId ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleDispute(activeTicket.ticket_id)}
+                        className="h-9 w-full gap-1.5 border-amber-400 bg-white text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                      >
+                        <AlertTriangle className="h-3.5 w-3.5" />
+                        {copy.disputeBannerBtn}
+                      </Button>
+                    ) : (
+                      <p className="text-[11px] font-medium text-amber-800">
+                        Only the original reporter can dispute this closure.
+                      </p>
+                    )}
+                  </AlertDescription>
+                </Alert>
+              )}
+
+            {/* CONDITIONAL BANNER 2B: Admin Rejected a Disputed Claim */}
+            {activeTicket.status === "Resolved" &&
+              activeTicket.dispute_rejection_reason && (
+                <Alert className="border-slate-300 bg-slate-100 text-slate-900">
+                  <Info className="h-4 w-4 text-slate-700" />
+                  <AlertTitle className="text-xs font-bold text-slate-900">
+                    Action Center Dispute Decision
+                  </AlertTitle>
+                  <AlertDescription className="mt-1 text-xs leading-relaxed text-slate-700">
+                    {activeTicket.dispute_rejection_reason}
                   </AlertDescription>
                 </Alert>
               )}
@@ -339,7 +397,16 @@ export function ReportsTab({
               <div className="grid grid-cols-2 gap-2.5">
                 {/* Before Photo */}
                 <Card className="overflow-hidden border-slate-200 bg-slate-900 py-0 shadow-none">
-                  <div className="relative aspect-[4/3] w-full">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEnlargedPhoto({
+                        src: activeTicket.before_photo_url,
+                        label: copy.beforePhoto,
+                      })
+                    }
+                    className="relative block h-20 w-full text-left"
+                  >
                     <img
                       src={activeTicket.before_photo_url}
                       alt={copy.beforePhoto}
@@ -348,13 +415,22 @@ export function ReportsTab({
                     <span className="absolute bottom-1.5 left-1.5 rounded bg-slate-950/75 px-1.5 py-0.5 text-[10px] font-semibold text-white">
                       {copy.beforePhoto}
                     </span>
-                  </div>
+                  </button>
                 </Card>
 
                 {/* After Proof / Placeholder */}
                 <Card className="overflow-hidden border-slate-200 bg-white py-0 shadow-none">
                   {activeTicket.after_photo_url ? (
-                    <div className="relative aspect-[4/3] w-full bg-slate-900">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEnlargedPhoto({
+                          src: activeTicket.after_photo_url!,
+                          label: copy.afterProof,
+                        })
+                      }
+                      className="relative block h-20 w-full bg-slate-900 text-left"
+                    >
                       <img
                         src={activeTicket.after_photo_url}
                         alt={copy.afterProof}
@@ -363,11 +439,11 @@ export function ReportsTab({
                       <span className="absolute bottom-1.5 left-1.5 rounded bg-emerald-700/90 px-1.5 py-0.5 text-[10px] font-semibold text-white">
                         {copy.afterProof}
                       </span>
-                    </div>
+                    </button>
                   ) : (
-                    <div className="flex aspect-[4/3] flex-col items-center justify-center bg-slate-100 p-3 text-center text-slate-400">
-                      <Clock className="mb-1.5 h-5 w-5" />
-                      <span className="text-[11px] font-medium">
+                    <div className="flex h-20 flex-col items-center justify-center bg-slate-100 p-2 text-center text-slate-400">
+                      <Clock className="mb-1 h-4 w-4" />
+                      <span className="text-[10px] font-medium">
                         {activeTicket.status === "Rejected"
                           ? copy.ticketDeclined
                           : copy.awaitingAfterPhoto}
@@ -465,9 +541,13 @@ export function ReportsTab({
           <CameraCaptureField
             photoDataUrl={pendingAfterPhoto}
             onCapture={setPendingAfterPhoto}
+            onRemove={() => setPendingAfterPhoto(null)}
             titleLabel={copy.openCameraTitle}
             subtitleLabel={copy.openCameraSubtitle}
             retakeLabel={copy.retakePhoto}
+            removeLabel={copy.removePhoto}
+            attachedLabel={copy.photoAttached}
+            tapPreviewLabel={copy.tapToPreview}
           />
 
           <div className="flex gap-2 pt-2">
@@ -488,6 +568,29 @@ export function ReportsTab({
               Confirm Fix
             </Button>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* ENLARGED PHOTO DIALOG */}
+      <Dialog
+        open={enlargedPhoto !== null}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setEnlargedPhoto(null);
+        }}
+      >
+        <DialogContent className="max-w-sm overflow-hidden p-0">
+          <DialogHeader className="px-4 pt-4 pb-2">
+            <DialogTitle className="text-sm">{enlargedPhoto?.label}</DialogTitle>
+          </DialogHeader>
+          {enlargedPhoto && (
+            <div className="max-h-[65dvh] w-full overflow-hidden bg-slate-950">
+              <img
+                src={enlargedPhoto.src}
+                alt={enlargedPhoto.label}
+                className="h-full w-full object-contain"
+              />
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>
