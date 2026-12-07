@@ -1,117 +1,204 @@
-# Tuguegarao City — Participatory Civic Issue Tracking Platform
+# Tuguegarao City Participatory Civic Issue Tracking Platform
 
-A dual-surface frontend prototype for **Tuguegarao City** built around a hub-and-spoke civic issue tracking model (`Citizens ↔ City Action Center ↔ Involved Offices / Barangays`):
-- **`/` — Citizen-Facing Mobile PWA:** Offline-first report submission, 49-barangay point-in-polygon detection, 15 m deduplication, ticket tracking, and after-photo verification.
-- **`/admin` — City Action Center Admin Dashboard:** Persistent left-sidebar dispatch console for verification, single-office routing, Admin-Proxy crew status updates, SLA queue monitoring, and resolved-case hotspot analytics.
+A responsive civic reporting prototype for Tuguegarao City that connects residents with the City Action Center and field offices. The application provides two interfaces:
 
-> **Prototype Scope:** Backend API responses and spatial database operations are mocked client-side (aligned with PostgreSQL + PostGIS `geom` and `ticket_location` contracts) in [`src/services/ticketService.ts`](./src/services/ticketService.ts). Actions in `/admin` and `/` share `localStorage` state in real time across browser tabs.
+- **Citizen PWA** at `/` for reporting, confirming, tracking, and verifying civic issues
+- **City Action Center** at `/admin` for dispatching, monitoring, moderating, and analyzing reports
 
----
+This project is a frontend prototype. Ticket records are stored in browser `localStorage`, offline drafts in IndexedDB, and no real backend or authentication service is connected.
 
-## Key Features
+## Highlights
 
-### Citizen Mobile PWA (`/`)
-- **Strict Two-Tab Mobile UI (`100dvh`)**: `Home` (Report Submission) and `Reports` (Map & Ticket Tracking), paired with a top `EN` / `PH FIL` language toggle.
-- **Zero-Signup Citizen Flow**: Low-friction identification via required `mobile_number` (OTP deferred in prototype) and a locally persisted `device_id` to outline the citizen's own pins on the map.
-- **MapLibre GL JS + `.pmtiles` + OpenFreeMap Fallback**:
-  - Uses `maplibre-gl` with the `pmtiles://` protocol pointing to `/tiles/tuguegarao.pmtiles` for offline vector/raster tile hosting.
-  - Automatically falls back to the keyless **OpenFreeMap Positron** vector style when `tuguegarao.pmtiles` is absent, and to a local 49-barangay GeoJSON map when offline.
-- **Offline 49-Barangay Geofencing**:
-  - Fixed center pin on the Home map (citizens pan/drag the map underneath).
-  - Real-time point-in-polygon detection via `@turf/boolean-point-in-polygon` against [`src/data/tuguegarao-barangays.json`](./src/data/tuguegarao-barangays.json).
-  - Searchable `shadcn/ui` Combobox override with `isBarangayManuallyOverridden`, `"Reset to pinned location"`, and out-of-bounds warning badge.
-- **Offline-First Drafting & PWA**:
-  - Valid `manifest.json`, Service Worker ([`public/sw.js`](./public/sw.js)), and IndexedDB draft persistence ([`src/services/offlineDraftStore.ts`](./src/services/offlineDraftStore.ts)).
-  - Connectivity-bound submit button (`"Offline — Draft Saved Locally"` when offline) and custom `beforeinstallprompt` install button with iOS Safari fallback instructions.
-- **15 m Deduplication & Verification Loop**:
-  - Detects open tickets in the same category within **15 meters** and prompts `"Upvote / Confirm"` instead of creating duplicate pins.
-  - Camera-only photo capture (`capture="environment"`), after-photo repair verification on `Pending Verification` tickets, dispute/reopen on force-closed `Resolved` tickets, and a 4-day post-resolution/rejection visibility window.
+### Citizen PWA
 
-### City Action Center Admin Dashboard (`/admin`)
-- **Persistent Left-Hand Sidebar Navbar**: Anchors **`+ Log Walk-In/SMS Report`** at the top above three dedicated workspace sections (`Live Operations`, `Queue & SLA Monitor`, `Analytics & Heatmaps`).
-- **Live Operations (Sidebar Section 1)**: Full-area clustered MapLibre map (~70%+ of workspace) + top filter bar (`Status`, `Category`, `Barangay`, `Upvote Count`) + right slide-over `Sheet` drawer for Verification (`Approve & Verify` / `Reject` with mandatory reason), Single-Office Dispatch (`City Engineering`, `CENRO`, `POSU`, or 49 Barangay Councils) + Printable/SMS Dispatch Slip modal, Admin-Proxy updates (`Mark In Progress` → `Log Work Completed`), and Before/After Photo Moderation (`Approve After Photo & Close` / `Force Close Without Photo`).
-- **Ticket Queue & SLA Monitor (Sidebar Section 2)**: Pinned accountability `Alert` for `Reopened / Disputed` tickets, Ticket ID / mobile / barangay search, color-coded `On Track` / `Nearing Deadline` / `Overdue` SLA badges, and one-click CSV export.
-- **Analytics, Heatmaps & Archive (Sidebar Section 3)**: Toggleable **Resolved-Case Hotspot Heatmap** built strictly from resolved and archived tickets, paired with release-quality Recharts bar charts for Department/Barangay SLA Scorecards and Category Breakdown.
+- Mobile-first, two-tab interface for **Home** and **Reports**
+- English and Filipino interface copy
+- Camera-only before-photo capture with image compression
+- Fixed-center reporting map with point-in-polygon barangay detection
+- Searchable selection for Tuguegarao City's 49 barangays
+- Manual barangay override and out-of-bounds detection
+- 15-meter duplicate detection for open reports in the same category
+- Confirmation/upvote support for existing reports
+- IndexedDB draft persistence with a `localStorage` fallback
+- Offline connectivity alerts and an installable PWA experience
+- iOS Safari install instructions
+- Ticket timelines, after-photo upload, dispute/reopen, and resolution visibility
 
----
+### City Action Center
+
+- Persistent desktop sidebar and mobile navigation sheet
+- Live operations map with status, category, barangay, and confirmation filters
+- Triage and rejection with required reasons
+- Walk-in, phone, and SMS proxy report logging
+- Dispatch to City Engineering, CENRO, POSU, or a barangay council
+- Printable/SMS-ready dispatch details
+- Admin-proxy crew status updates
+- Before/after photo moderation
+- Queue search, SLA health filters, disputed-report alerts, and CSV export
+- Recharts-based office scorecards and category breakdowns
+- Resolved-case-only hotspot heatmap
+
+## Ticket Lifecycle
+
+The mock workflow supports the following statuses:
+
+1. `Submitted / Pending`
+2. `Verified`
+3. `Dispatched to [Office]`
+4. `In Progress`
+5. `Work Completed`
+6. `Pending Verification`
+7. `Resolved`
+
+Reports may also become `Rejected`, `Reopened / Disputed`, or `Archived`.
+
+Citizen and admin updates are synchronized between browser tabs through the shared `localStorage` ticket store. Resolved and rejected reports remain visible for four days before archival behavior removes them from normal visible lists.
+
+## Report Categories and SLAs
+
+| Category | Target SLA | Typical office |
+|---|---:|---|
+| Drainage / Flooding | 24 hours | City Engineering / CENRO |
+| Garbage / Solid Waste | 24 hours | CENRO |
+| Water / Sewerage | 24 hours | City Engineering / POSU |
+| Streetlights | 48 hours | City Engineering |
+| Illegal Dumping | 48 hours | CENRO |
+| Environment | 72 hours | CENRO |
+| Roads / Potholes | 5 days | City Engineering |
+| Public Infrastructure / Public Facilities | 5 days | City Engineering / POSU |
+
+SLA health is classified as **Not Started**, **On Track**, **Nearing Deadline**, or **Overdue**. For active reports, the timer starts when the ticket is first dispatched.
+
+## Maps and Offline Support
+
+The application uses MapLibre GL JS and provides a three-stage map-style fallback:
+
+1. Local `.pmtiles` archive at `public/tiles/tuguegarao.pmtiles`
+2. Keyless OpenFreeMap styles
+3. Local 49-barangay GeoJSON boundaries
+
+The barangay boundaries come from `src/data/tuguegarao-barangays.json`. Turf performs point-in-polygon barangay lookup and 15-meter duplicate detection.
+
+The service worker caches the app shell, manifest, icon, tile assets, and OpenFreeMap resources. Optional offline map archives can be added as:
+
+```text
+public/tiles/tuguegarao.pmtiles
+```
 
 ## Tech Stack
 
-- **Framework:** Vite + React 19 + TypeScript + Tailwind CSS v4
-- **UI & Charts:** `shadcn/ui` (`alert`, `alert-dialog`, `badge`, `button`, `card`, `chart`, `command`, `dialog`, `drawer`, `input`, `label`, `popover`, `progress`, `scroll-area`, `select`, `separator`, `sheet`, `skeleton`, `sonner`, `table`, `tabs`, `textarea`), `recharts`
-- **Maps & Spatial:** `maplibre-gl`, `pmtiles`, `@turf/boolean-point-in-polygon`, `@turf/distance`, `@turf/helpers`
-- **Icons:** `lucide-react`
-
----
+- React 19
+- TypeScript
+- Vite 6
+- Tailwind CSS 4
+- Radix UI / shadcn-style components
+- MapLibre GL JS
+- PMTiles
+- Turf.js
+- Recharts
+- Lucide React
+- IndexedDB / localStorage
 
 ## Getting Started
 
-### Prerequisites
-- Node.js 20+ and npm
+### Requirements
 
-### Installation & Local Development
+- Node.js 20 or newer
+- npm
+
+### Install and run
+
 ```bash
 npm install
 npm run dev
 ```
-- Citizen Mobile PWA: `http://localhost:5173/`
-- City Action Center Admin Dashboard: `http://localhost:5173/admin`
 
-### Typecheck & Production Build
+Open:
+
+- Citizen PWA: `http://localhost:5173/`
+- City Action Center: `http://localhost:5173/admin`
+
+To expose Vite to another device on the local network, uncomment `server.host: true` in `vite.config.ts`.
+
+### Validation and build
+
 ```bash
 npm run lint
 npm run build
 npm run preview
 ```
 
-### Optional Offline `.pmtiles` Setup
-To serve cropped offline map tiles for Tuguegarao City instead of the OpenFreeMap Positron fallback, place your archive at:
-```text
-public/tiles/tuguegarao.pmtiles
-```
-The app checks for `/tiles/tuguegarao.pmtiles` automatically on load and switches to `pmtiles://` when a valid archive header is detected.
-
----
+`npm run lint` performs the TypeScript no-emit check. `npm run build` runs the TypeScript project build and creates the production bundle in `dist/`.
 
 ## Project Structure
 
 ```text
 ├── public/
-│   ├── icons/icon.svg                    # PWA app icon
-│   ├── manifest.json                     # Web App Manifest
-│   └── sw.js                             # Service Worker (app shell + tile caching)
+│   ├── icons/icon.svg
+│   ├── manifest.json
+│   └── sw.js
 ├── src/
 │   ├── admin/
-│   │   ├── AdminApp.tsx                  # /admin sidebar shell & shared state
+│   │   ├── AdminApp.tsx
 │   │   └── components/
-│   │       ├── AdminHeatmapMap.tsx       # Resolved-case MapLibre heatmap layer
-│   │       ├── AdminLiveMap.tsx          # Clustered GIS operations map
-│   │       ├── AnalyticsTab.tsx          # Resolved hotspots & Recharts bar charts
-│   │       ├── LiveOperationsTab.tsx     # Filter bar + Live Operations map view
-│   │       ├── ProxyReportDialog.tsx     # + Log Walk-In/SMS Report proxy modal
-│   │       ├── QueueSlaTab.tsx           # SLA table, Disputed alert & CSV export
-│   │       └── TicketActionSheet.tsx     # Slide-over triage, dispatch & moderation
+│   │       ├── AdminHeatmapMap.tsx
+│   │       ├── AdminLiveMap.tsx
+│   │       ├── AnalyticsTab.tsx
+│   │       ├── LiveOperationsTab.tsx
+│   │       ├── ProxyReportDialog.tsx
+│   │       ├── QueueSlaTab.tsx
+│   │       └── TicketActionSheet.tsx
 │   ├── components/
 │   │   ├── map/
-│   │   │   ├── TuguegaraoHomeMap.tsx     # Fixed center-pin submission map
-│   │   │   └── TuguegaraoReportsMap.tsx  # 1/3-height status & confirmation map
-│   │   ├── ui/                           # shadcn/ui primitives
-│   │   ├── BarangayCombobox.tsx          # Searchable barangay override + reset
-│   │   ├── CameraCaptureField.tsx        # Camera-only photo capture & compression
-│   │   ├── HomeTab.tsx                   # Report submission, dedup & offline drafts
-│   │   └── ReportsTab.tsx                # Ticket search, timeline, verify & dispute
-│   ├── constants/civic.ts                # Categories, SLAs, status colors, constants
-│   ├── data/tuguegarao-barangays.json    # 49 Tuguegarao City PSGC GeoJSON polygons
-│   ├── hooks/                            # useDeviceId, useNetworkStatus, usePwaInstall
-│   ├── i18n/translations.ts              # English (EN) & Filipino (FIL) copy
+│   │   │   ├── TuguegaraoHomeMap.tsx
+│   │   │   ├── TuguegaraoMap.tsx
+│   │   │   └── TuguegaraoReportsMap.tsx
+│   │   ├── ui/
+│   │   ├── BarangayCombobox.tsx
+│   │   ├── CameraCaptureField.tsx
+│   │   ├── HomeTab.tsx
+│   │   └── ReportsTab.tsx
+│   ├── constants/civic.ts
+│   ├── data/tuguegarao-barangays.json
+│   ├── hooks/
+│   │   ├── useDeviceId.ts
+│   │   ├── useNetworkStatus.ts
+│   │   └── usePwaInstall.ts
+│   ├── i18n/translations.ts
 │   ├── services/
-│   │   ├── barangayGeoService.ts         # Turf PIP lookup & meter distance checks
-│   │   ├── mapStyleService.ts            # PMTiles + OpenFreeMap + offline fallback
-│   │   ├── offlineDraftStore.ts          # IndexedDB offline draft persistence
-│   │   ├── slaService.ts                 # Per-category SLA health evaluator
-│   │   └── ticketService.ts              # Shared mocked API & localStorage store
-│   └── types/civic.ts                    # TypeScript & PostGIS-aligned domain models
-├── components.json                       # shadcn/ui configuration
+│   │   ├── barangayGeoService.ts
+│   │   ├── mapStyleService.ts
+│   │   ├── offlineDraftStore.ts
+│   │   ├── slaService.ts
+│   │   └── ticketService.ts
+│   ├── types/civic.ts
+│   ├── App.tsx
+│   └── main.tsx
+├── components.json
 ├── package.json
+├── tsconfig.json
 └── vite.config.ts
 ```
+
+## Prototype Data and Storage
+
+The application seeds deterministic demo tickets when no data exists in browser storage. It persists:
+
+- tickets and status history in `localStorage`
+- the citizen's device ID in `localStorage`
+- the language preference in `localStorage`
+- report drafts in IndexedDB
+
+Clear the browser data or remove the application-specific keys in Developer Tools to reset the prototype. Data is browser-origin-specific and is not shared with a production database.
+
+## Future Integration
+
+Before production use, replace the mock ticket service with APIs backed by PostgreSQL/PostGIS and add:
+
+- authenticated citizen and dispatcher accounts
+- server-side OTP or mobile verification
+- secure photo and media storage
+- PostGIS spatial queries and GIST indexes
+- centralized SLA and notification services
+- real SMS/radio/dispatch integrations
+- audit logs and role-based access control
