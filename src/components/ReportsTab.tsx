@@ -233,12 +233,12 @@ export function ReportsTab({
   return (
     <div className="flex h-full flex-col overflow-hidden">
       {/* Stage Filter Pills at Top */}
-      <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-slate-200 bg-white px-4 py-2">
+      <div className="flex min-w-0 shrink-0 flex-nowrap items-center gap-2 overflow-x-auto overscroll-x-contain border-b border-slate-200 bg-white px-4 py-1.5">
         <button
           type="button"
           onClick={() => setStageFilter("all")}
           className={cn(
-            "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors",
+            "inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-semibold transition-colors",
             stageFilter === "all"
               ? "border-[#0f2942] bg-[#0f2942] text-white"
               : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
@@ -269,7 +269,7 @@ export function ReportsTab({
                 setStageFilter((prev) => (prev === stageId ? "all" : stageId))
               }
               className={cn(
-                "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors",
+                "inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-semibold transition-colors",
                 isActive
                   ? "border-[#0f2942] bg-[#0f2942] text-white"
                   : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"

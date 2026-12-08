@@ -29,7 +29,7 @@ The project follows the **Civic Issue Tracking System - System Overview (SSOT), 
 ### City Action Center
 
 - Persistent desktop sidebar and mobile navigation sheet
-- Live operations map with status, category, barangay, and confirmation filters
+- Live operations map with six legend-matched status-stage filters, plus category, barangay, SLA, and confirmation-count filters
 - Triage and rejection with required reasons
 - Walk-in, phone, and SMS proxy report logging
 - Dispatch to City Engineering, CENRO, POSU, or a barangay council
@@ -73,18 +73,18 @@ SLA targets not yet marked "To be finalized" in the SSOT remain open decision it
 
 ## Map Status Stages
 
-Every live map uses six visual stages rather than nine separate status colors:
+Every live map uses six visual stages. The admin live-feed status filter uses these same groups, so choosing a stage shows tickets with any status mapped to that stage:
 
-| Stage | Statuses | Citizen-facing label |
+| Admin map stage | Ticket statuses | Citizen map label |
 |---|---|---|
-| Pending Review | Submitted / Pending | Pending |
-| Active | Verified, Dispatched, In Progress | In Progress |
-| Needs Citizen Input | Work Completed, Pending Verification | Needs Your Photo |
-| Resolved | Resolved | Resolved |
+| Pending review | Submitted / Pending | Under review |
+| Active | Verified, Dispatched to [Office], In Progress | In progress |
+| Awaiting citizen | Work Completed, Pending Verification | Needs photo |
+| Resolved | Resolved, Archived* | Fixed |
 | Rejected | Rejected | Rejected |
-| Disputed / Reopened | Reopened / Disputed | Reopened |
+| Disputed | Reopened / Disputed | Reopened |
 
-Archived tickets are excluded from live maps and appear only in analytics. Pins use stage fill color plus a stage icon and expose the exact status as text in the detail panel or drawer.
+*Archived tickets map to the Resolved stage, but are excluded from live maps and appear only in analytics. Pins use stage fill color plus a stage icon and expose the exact ticket status as text in the detail panel or drawer.
 
 ## Maps and Offline Support
 
