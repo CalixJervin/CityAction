@@ -1,7 +1,15 @@
 import type maplibregl from "maplibre-gl";
-import type { MapVisualStage } from "@/constants/civic";
 
 export const OWN_REPORT_RING_IMAGE_ID = "own-report-dashed-ring";
+
+const STAGE_PIN_SPRITES = [
+  ["pending_review", "/map-pins/01-pending-128.png"],
+  ["active_work", "/map-pins/02-active-128.png"],
+  ["awaiting_citizen", "/map-pins/03-awaiting-citizen-128.png"],
+  ["resolved", "/map-pins/04-resolved-128.png"],
+  ["rejected", "/map-pins/05-rejected-128.png"],
+  ["disputed", "/map-pins/06-disputed-128.png"],
+] as const;
 
 function createCanvas(width: number, height: number): {
   canvas: HTMLCanvasElement;
@@ -28,135 +36,20 @@ function addCanvasImage(
   map.addImage(id, data, { pixelRatio: 2 });
 }
 
-function drawStageIcon(stage: MapVisualStage, ctx: CanvasRenderingContext2D): void {
-  ctx.strokeStyle = "#ffffff";
-  ctx.fillStyle = "#ffffff";
-  ctx.lineWidth = 3.2;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
+export async function registerMapStageSprites(
+  map: maplibregl.Map
+): Promise<void> {
+  const stageImages = await Promise.all(
+    STAGE_PIN_SPRITES.map(async ([stage, url]) => ({
+      id: `stage-icon-${stage}`,
+      image: await map.loadImage(url),
+    }))
+  );
 
-  switch (stage) {
-    case "pending_review": {
-      // Crisp clock icon matching reference legend
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(24, 24, 11, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(24, 17.5);
-      ctx.lineTo(24, 24.2);
-      ctx.lineTo(28.8, 27);
-      ctx.stroke();
-      break;
+  for (const { id, image } of stageImages) {
+    if (!map.hasImage(id)) {
+      map.addImage(id, image.data, { pixelRatio: 4 });
     }
-
-    case "active_work": {
-      // Classic diagonal repair wrench icon matching reference legend
-      ctx.save();
-      ctx.translate(24, 24);
-      ctx.rotate(-Math.PI / 4);
-
-      // Handle shaft
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath();
-      ctx.roundRect(-12.5, -2.5, 16, 5, 2.5);
-      ctx.fill();
-
-      // Open wrench head on the right
-      ctx.beginPath();
-      ctx.arc(6.5, 0, 6.2, 0.58, Math.PI * 2 - 0.58, false);
-      ctx.lineTo(5.5, -2.2);
-      ctx.lineTo(9.5, -2.2);
-      ctx.lineTo(9.5, 2.2);
-      ctx.lineTo(5.5, 2.2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-      break;
-    }
-
-    case "awaiting_citizen": {
-      // Filled camera silhouette + dark/clear lens ring matching reference legend
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.roundRect(12.5, 18.2, 23, 15.5, 3.2);
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(18.5, 18.2);
-      ctx.lineTo(20.6, 14.8);
-      ctx.lineTo(27.4, 14.8);
-      ctx.lineTo(29.5, 18.2);
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.arc(24, 26, 4.2, 0, Math.PI * 2);
-      ctx.stroke();
-      break;
-    }
-
-    case "resolved": {
-      // Checkmark icon inside 48x48 canvas
-      ctx.lineWidth = 3.6;
-      ctx.beginPath();
-      ctx.moveTo(16, 24.5);
-      ctx.lineTo(21.5, 30);
-      ctx.lineTo(32.5, 18.5);
-      ctx.stroke();
-      break;
-    }
-
-    case "rejected": {
-      // X mark inside 48x48 canvas
-      ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      ctx.moveTo(17.5, 17.5);
-      ctx.lineTo(30.5, 30.5);
-      ctx.moveTo(30.5, 17.5);
-      ctx.lineTo(17.5, 30.5);
-      ctx.stroke();
-      break;
-    }
-
-    case "disputed": {
-      // Alert triangle + exclamation mark inside 48x48 canvas
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(24, 14.5);
-      ctx.lineTo(34, 32);
-      ctx.lineTo(14, 32);
-      ctx.closePath();
-      ctx.stroke();
-
-      ctx.lineWidth = 2.8;
-      ctx.beginPath();
-      ctx.moveTo(24, 21);
-      ctx.lineTo(24, 25.5);
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.arc(24, 29, 1.35, 0, Math.PI * 2);
-      ctx.fill();
-      break;
-    }
-  }
-}
-
-export function registerMapStageSprites(map: maplibregl.Map): void {
-  const stages: MapVisualStage[] = [
-    "pending_review",
-    "active_work",
-    "awaiting_citizen",
-    "resolved",
-    "rejected",
-    "disputed",
-  ];
-
-  for (const stage of stages) {
-    const { canvas, ctx } = createCanvas(48, 48);
-    drawStageIcon(stage, ctx);
-    addCanvasImage(map, `stage-icon-${stage}`, canvas, ctx);
   }
 
   // Own-report outer dashed ring (76x76 at 2x -> 38x38 logical px)

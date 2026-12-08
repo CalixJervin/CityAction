@@ -34,7 +34,6 @@ const CLUSTERS_LAYER_ID = "admin-clusters";
 const CLUSTER_COUNT_LAYER_ID = "admin-cluster-count";
 const SLA_RING_LAYER_ID = "admin-unclustered-sla-ring";
 const SELECTED_RING_LAYER_ID = "admin-unclustered-selected";
-const PIN_LAYER_ID = "admin-unclustered-point";
 const PIN_STAGE_ICON_LAYER_ID = "admin-unclustered-stage-icon";
 const PIN_BADGE_LAYER_ID = "admin-unclustered-badge";
 
@@ -125,7 +124,6 @@ export function AdminLiveMap({
             ticket_id: tk.ticket_id,
             confirmation_count: tk.confirmation_count,
             stage_id: stage,
-            stage_hex: stageMeta.hex,
             stage_icon: stageMeta.iconImageId,
             badge_icon: getConfirmBadgeImageId(tk.confirmation_count),
             has_sla_ring: slaRingColor !== "",
@@ -138,10 +136,10 @@ export function AdminLiveMap({
   }, [visibleTickets, selectedTicketId]);
 
   const handleMapLoad = useCallback(
-    (mapInstance: maplibregl.Map) => {
+    async (mapInstance: maplibregl.Map) => {
       mapRef.current = mapInstance;
 
-      registerMapStageSprites(mapInstance);
+      await registerMapStageSprites(mapInstance);
       ensureConfirmationBadgeSprites(
         mapInstance,
         ticketsRef.current.map((tk) => tk.confirmation_count)
@@ -202,20 +200,6 @@ export function AdminLiveMap({
           "circle-color": "transparent",
           "circle-stroke-width": 2.5,
           "circle-stroke-color": "#0f2942",
-        },
-      });
-
-      mapInstance.addLayer({
-        id: PIN_LAYER_ID,
-        type: "circle",
-        source: SOURCE_ID,
-        filter: ["!", ["has", "point_count"]],
-        paint: {
-          "circle-color": ["get", "stage_hex"],
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 10, 14, 12, 16, 13.5],
-          "circle-stroke-width": 2.5,
-          "circle-stroke-color": "#ffffff",
-          "circle-opacity": 0.98,
         },
       });
 
@@ -300,7 +284,6 @@ export function AdminLiveMap({
         ) => {
           const rendered = mapInstance.queryRenderedFeatures(e.point, {
             layers: [
-              PIN_LAYER_ID,
               PIN_STAGE_ICON_LAYER_ID,
               PIN_BADGE_LAYER_ID,
             ],
@@ -327,7 +310,6 @@ export function AdminLiveMap({
         mapInstance.on("mousemove", (e: maplibregl.MapMouseEvent) => {
           const rendered = mapInstance.queryRenderedFeatures(e.point, {
             layers: [
-              PIN_LAYER_ID,
               PIN_STAGE_ICON_LAYER_ID,
               PIN_BADGE_LAYER_ID,
             ],
@@ -358,7 +340,6 @@ export function AdminLiveMap({
         mapInstance.on("mouseout", () => setHoveredPin(null));
 
         for (const layerId of [
-          PIN_LAYER_ID,
           PIN_STAGE_ICON_LAYER_ID,
           PIN_BADGE_LAYER_ID,
         ]) {
@@ -367,7 +348,6 @@ export function AdminLiveMap({
 
         for (const layerId of [
           CLUSTERS_LAYER_ID,
-          PIN_LAYER_ID,
           PIN_STAGE_ICON_LAYER_ID,
           PIN_BADGE_LAYER_ID,
         ]) {
@@ -407,7 +387,6 @@ export function AdminLiveMap({
                 ticket_id: tk.ticket_id,
                 confirmation_count: tk.confirmation_count,
                 stage_id: stage,
-                stage_hex: stageMeta.hex,
                 stage_icon: stageMeta.iconImageId,
                 badge_icon: getConfirmBadgeImageId(tk.confirmation_count),
                 has_sla_ring: slaRingColor !== "",

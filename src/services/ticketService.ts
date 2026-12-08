@@ -530,11 +530,7 @@ function buildSeedTickets(currentDeviceId: string): Ticket[] {
       mobile_number: "0917-300-8812",
       description:
         "Overgrown tree limbs leaning close to roadside pedestrian walkway.",
-      before_photo_url: makeMockPhotoSvg(
-        "Overgrown Branch (Before)",
-        "#1e293b",
-        "#10b981"
-      ),
+      before_photo_url: "/sample-pictures/before/environment-1.png",
       after_photo_url: null,
       after_photo_approved: false,
       rejection_reason: null,
@@ -578,11 +574,7 @@ function buildSeedTickets(currentDeviceId: string): Ticket[] {
       mobile_number: "0919-605-2214",
       description:
         "Damaged steel bollard and pedestrian railing beside waiting shed.",
-      before_photo_url: makeMockPhotoSvg(
-        "Damaged Railing (Before)",
-        "#1e293b",
-        "#38bdf8"
-      ),
+      before_photo_url: "/sample-pictures/before/infrastructure-1.png",
       after_photo_url: null,
       after_photo_approved: false,
       rejection_reason: null,

@@ -6,6 +6,12 @@ const PRECACHE_ASSETS = [
   "/index.html",
   "/manifest.json",
   "/icons/icon.svg",
+  "/map-pins/01-pending-128.png",
+  "/map-pins/02-active-128.png",
+  "/map-pins/03-awaiting-citizen-128.png",
+  "/map-pins/04-resolved-128.png",
+  "/map-pins/05-rejected-128.png",
+  "/map-pins/06-disputed-128.png",
 ];
 
 self.addEventListener("install", (event) => {

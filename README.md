@@ -96,7 +96,9 @@ The application uses MapLibre GL JS and provides a three-stage map-style fallbac
 
 The barangay boundaries come from `src/data/tuguegarao-barangays.json`. Turf performs point-in-polygon barangay lookup and 15-meter duplicate detection.
 
-The service worker caches the app shell, manifest, icon, tile assets, and OpenFreeMap resources. Optional offline map archives can be added as:
+Citizen and admin live-report maps use the six supplied 128px status pin PNGs in `public/map-pins/`. Larger source variants are not needed by the maps.
+
+The service worker caches the app shell, manifest, icon, status pin PNGs, tile assets, and OpenFreeMap resources. Optional offline map archives can be added as:
 
 ```text
 public/tiles/tuguegarao.pmtiles
@@ -155,6 +157,8 @@ The project includes `vercel.json` with an SPA rewrite from non-file routes to `
 
 ```text
 ├── public/
+│   ├── map-pins/
+│   │   └── status-specific 128px PNG markers
 │   ├── icons/icon.svg
 │   ├── manifest.json
 │   └── sw.js

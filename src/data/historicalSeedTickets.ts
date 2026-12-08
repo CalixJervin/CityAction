@@ -57,12 +57,12 @@ function resolvePhotosForCategory(
       };
     case "Public Infrastructure / Public Facilities":
       return {
-        before: makeFallbackSvg("Facility Repair (Before)", "#1e293b", "#38bdf8"),
+        before: "/sample-pictures/before/infrastructure-1.png",
         after: makeFallbackSvg("Facility Restored (After)", "#064e3b", "#10b981"),
       };
     case "Environment":
       return {
-        before: makeFallbackSvg("Environmental Hazard (Before)", "#1e293b", "#10b981"),
+        before: "/sample-pictures/before/environment-1.png",
         after: makeFallbackSvg("Site Cleared (After)", "#064e3b", "#10b981"),
       };
   }

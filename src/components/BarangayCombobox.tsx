@@ -55,35 +55,21 @@ export function BarangayCombobox({
   return (
     <Card className="border-slate-200 bg-white py-0 shadow-none">
       <CardContent className="p-3">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex min-w-0 items-start gap-2.5">
-            <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600">
-              <MapPin className="h-4 w-4" />
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+              <MapPin className="h-3.5 w-3.5" />
             </div>
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="truncate text-sm font-semibold text-slate-900">
-                  {selectedBarangayName || labels.selectPlaceholder}
-                </span>
-                {selectedBarangayId !== null && !isManuallyOverridden && (
-                  <Badge
-                    variant="secondary"
-                    className="h-5 bg-emerald-50 px-1.5 text-[10px] font-medium text-emerald-700"
-                  >
-                    {labels.autoDetected}
-                  </Badge>
-                )}
-                {selectedBarangayId !== null && isManuallyOverridden && (
-                  <Badge
-                    variant="secondary"
-                    className="h-5 bg-amber-50 px-1.5 text-[10px] font-medium text-amber-700"
-                  >
-                    {labels.manualOverride}
-                  </Badge>
-                )}
-              </div>
-              <p className="mt-0.5 text-[11px] text-slate-500">
-                {labels.subtext}
+              <p className="truncate text-sm font-semibold text-slate-900">
+                {selectedBarangayName || labels.selectPlaceholder}
+              </p>
+              <p className="truncate text-[11px] text-slate-500">
+                {selectedBarangayId !== null
+                  ? isManuallyOverridden
+                    ? labels.manualOverride
+                    : labels.autoDetected
+                  : labels.subtext}
               </p>
             </div>
           </div>

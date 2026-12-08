@@ -104,6 +104,7 @@ export function HomeTab({
   const [description, setDescription] = useState("");
   const [mobileNumber, setMobileNumber] = useState("");
 
+  const [detailsExpanded, setDetailsExpanded] = useState(false);
   const [fullscreenMapOpen, setFullscreenMapOpen] = useState(false);
   const [dedupMatch, setDedupMatch] = useState<{
     ticket: Ticket;
@@ -128,6 +129,9 @@ export function HomeTab({
         setBarangayName(draft.barangayName);
         setIsBarangayManuallyOverridden(draft.isBarangayManuallyOverridden);
         setDescription(draft.description);
+        if (draft.description.trim()) {
+          setDetailsExpanded(true);
+        }
         setMobileNumber(draft.mobileNumber);
 
         const detected = detectBarangayAtPoint(draft.lng, draft.lat);
@@ -283,6 +287,7 @@ export function HomeTab({
     setPhotoDataUrl(null);
     setCategory("");
     setDescription("");
+    setDetailsExpanded(false);
     setIsBarangayManuallyOverridden(false);
     setHasUserMovedPin(false);
     const detected = detectBarangayAtPoint(lng, lat);
@@ -343,42 +348,22 @@ export function HomeTab({
   return (
     <>
       <ScrollArea className="h-full">
-        <form onSubmit={handleSubmit} className="space-y-4 px-4 py-4 pb-8">
-          {/* 1. PHOTO EVIDENCE */}
-          <section className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label className="text-[11px] font-bold tracking-wider text-slate-500">
-                {copy.photoSection}
-              </Label>
-              <span className="text-[11px] font-medium text-slate-400">
-                {copy.cameraOnly}
-              </span>
-            </div>
-            <CameraCaptureField
-              photoDataUrl={photoDataUrl}
-              onCapture={setPhotoDataUrl}
-              onRemove={() => setPhotoDataUrl(null)}
-              titleLabel={copy.openCameraTitle}
-              subtitleLabel={copy.openCameraSubtitle}
-              retakeLabel={copy.retakePhoto}
-              removeLabel={copy.removePhoto}
-              attachedLabel={copy.photoAttached}
-              tapPreviewLabel={copy.tapToPreview}
-            />
-          </section>
+        <form onSubmit={handleSubmit} className="space-y-3.5 px-4 py-3.5 pb-7">
+          {/* Compact Camera-Only Capture */}
+          <CameraCaptureField
+            compact
+            photoDataUrl={photoDataUrl}
+            onCapture={setPhotoDataUrl}
+            onRemove={() => setPhotoDataUrl(null)}
+            titleLabel={copy.openCameraTitle}
+            retakeLabel={copy.retakePhoto}
+            removeLabel={copy.removePhoto}
+            attachedLabel={copy.photoAttached}
+            tapPreviewLabel={copy.tapToPreview}
+          />
 
-          {/* 2. ISSUE CATEGORY */}
-          <section className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label className="text-[11px] font-bold tracking-wider text-slate-500">
-                {copy.categorySection}
-              </Label>
-              {selectedCategoryMeta && (
-                <span className="text-[11px] font-semibold text-emerald-700">
-                  {copy.targetSla}: {selectedCategoryMeta.slaLabel}
-                </span>
-              )}
-            </div>
+          {/* Direct Issue Category Selector */}
+          <div className="space-y-1.5">
             <Select
               value={category}
               onValueChange={(val) => setCategory(val as IssueCategory)}
@@ -394,18 +379,18 @@ export function HomeTab({
                 ))}
               </SelectContent>
             </Select>
-          </section>
+            {selectedCategoryMeta && (
+              <p className="px-1 text-[11px] font-medium text-emerald-700">
+                {copy.targetSla}: {selectedCategoryMeta.slaLabel}
+              </p>
+            )}
+          </div>
 
-          {/* 3. LOCATION & BARANGAY */}
+          {/* Location Map + Barangay Combobox */}
           <section className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label className="text-[11px] font-bold tracking-wider text-slate-500">
-                {copy.locationSection}
-              </Label>
-              <span className="font-mono text-[11px] text-slate-400">
-                {lat.toFixed(4)}, {lng.toFixed(4)}
-              </span>
-            </div>
+            <Label className="block text-[11px] font-bold tracking-wider text-slate-500">
+              {copy.locationSection}
+            </Label>
 
             <TuguegaraoHomeMap
               lng={lng}
@@ -415,6 +400,7 @@ export function HomeTab({
               onRequestFullscreen={() => setFullscreenMapOpen(true)}
               useMyLocationLabel={copy.useMyLocation}
               dragHintLabel={copy.dragMapHint}
+              className="h-[188px]"
             />
 
             <BarangayCombobox
@@ -439,40 +425,17 @@ export function HomeTab({
             />
           </section>
 
-          {/* 4. DESCRIPTION */}
-          <section className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label
-                htmlFor="issue-description"
-                className="text-[11px] font-bold tracking-wider text-slate-500"
-              >
-                {copy.descriptionSection}
-              </Label>
-              <span className="text-[11px] font-medium text-slate-400">
-                {copy.optionalLabel}
-              </span>
-            </div>
-            <Textarea
-              id="issue-description"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder={copy.descriptionPlaceholder}
-              rows={3}
-              className="resize-none bg-white text-sm"
-            />
-          </section>
-
-          {/* 5. MOBILE NUMBER GATE */}
-          <section className="space-y-2">
-            <div className="flex items-center justify-between">
+          {/* Mobile Number Gate */}
+          <section className="space-y-1.5">
+            <div className="flex items-center gap-1.5">
               <Label
                 htmlFor="citizen-mobile"
                 className="text-[11px] font-bold tracking-wider text-slate-500"
               >
                 {copy.mobileSection}
               </Label>
-              <span className="text-[11px] font-semibold text-rose-600">
-                {copy.requiredLabel}
+              <span className="text-[11px] font-bold text-rose-600">
+                · {copy.requiredLabel}
               </span>
             </div>
             <div className="relative">
@@ -487,13 +450,33 @@ export function HomeTab({
                 className="h-11 bg-white pl-9 text-sm font-medium"
               />
             </div>
-            <p className="text-[11px] leading-relaxed text-slate-500">
-              {copy.mobileHelper}
-            </p>
           </section>
 
-          {/* SUBMIT BUTTON */}
-          <div className="pt-1">
+          {/* Collapsible Optional Details */}
+          <div>
+            <button
+              type="button"
+              onClick={() => setDetailsExpanded((prev) => !prev)}
+              className="text-xs font-semibold text-emerald-700 hover:text-emerald-800"
+            >
+              {detailsExpanded
+                ? `− ${copy.hideDetailsToggle}`
+                : `+ ${copy.addDetailsToggle}`}
+            </button>
+            {detailsExpanded && (
+              <Textarea
+                id="issue-description"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder={copy.descriptionPlaceholder}
+                rows={2}
+                className="mt-2 resize-none bg-white text-sm"
+              />
+            )}
+          </div>
+
+          {/* Submit Button & Single Concise Status Hint */}
+          <div className="space-y-1.5 pt-1">
             <Button
               type="submit"
               size="lg"
@@ -512,6 +495,9 @@ export function HomeTab({
                 </>
               )}
             </Button>
+            <p className="text-center text-[11px] text-slate-500">
+              {isFormReady ? copy.submitHintReady : copy.submitHintMissing}
+            </p>
           </div>
         </form>
       </ScrollArea>

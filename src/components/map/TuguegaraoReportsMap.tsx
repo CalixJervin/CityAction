@@ -32,7 +32,6 @@ interface TuguegaraoReportsMapProps {
 const SOURCE_ID = "citizen-reports-source";
 const OWN_RING_LAYER_ID = "citizen-reports-own-ring";
 const SELECTED_RING_LAYER_ID = "citizen-reports-selected-ring";
-const CIRCLES_LAYER_ID = "citizen-reports-circles";
 const STAGE_ICONS_LAYER_ID = "citizen-reports-stage-icons";
 const BADGE_COUNTS_LAYER_ID = "citizen-reports-badge-counts";
 
@@ -72,7 +71,6 @@ export function TuguegaraoReportsMap({
             ticket_id: ticket.ticket_id,
             confirmation_count: ticket.confirmation_count,
             stage_id: stage,
-            stage_hex: stageMeta.hex,
             stage_icon: stageMeta.iconImageId,
             badge_icon: getConfirmBadgeImageId(ticket.confirmation_count),
             is_own: ticket.reporter_device_id === deviceId,
@@ -84,10 +82,10 @@ export function TuguegaraoReportsMap({
   }, [tickets, deviceId, selectedTicketId]);
 
   const handleMapLoad = useCallback(
-    (mapInstance: maplibregl.Map) => {
+    async (mapInstance: maplibregl.Map) => {
       mapRef.current = mapInstance;
 
-      registerMapStageSprites(mapInstance);
+      await registerMapStageSprites(mapInstance);
       ensureConfirmationBadgeSprites(
         mapInstance,
         ticketsRef.current.map((tk) => tk.confirmation_count)
@@ -121,19 +119,6 @@ export function TuguegaraoReportsMap({
           "circle-color": "transparent",
           "circle-stroke-width": 2.5,
           "circle-stroke-color": "#0f2942",
-        },
-      });
-
-      mapInstance.addLayer({
-        id: CIRCLES_LAYER_ID,
-        type: "circle",
-        source: SOURCE_ID,
-        paint: {
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 9, 14, 11, 16, 12.5],
-          "circle-color": ["get", "stage_hex"],
-          "circle-stroke-width": 2,
-          "circle-stroke-color": "#ffffff",
-          "circle-opacity": 0.97,
         },
       });
 
@@ -174,7 +159,6 @@ export function TuguegaraoReportsMap({
       };
 
       for (const layerId of [
-        CIRCLES_LAYER_ID,
         STAGE_ICONS_LAYER_ID,
         BADGE_COUNTS_LAYER_ID,
       ]) {

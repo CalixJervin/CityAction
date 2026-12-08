@@ -15,11 +15,12 @@ interface CameraCaptureFieldProps {
   onCapture: (dataUrl: string) => void;
   onRemove?: () => void;
   titleLabel: string;
-  subtitleLabel: string;
+  subtitleLabel?: string;
   retakeLabel: string;
   removeLabel?: string;
   attachedLabel?: string;
   tapPreviewLabel?: string;
+  compact?: boolean;
 }
 
 function compressImageToDataUrl(
@@ -50,6 +51,7 @@ export function CameraCaptureField({
   removeLabel = "Remove",
   attachedLabel = "Photo Evidence Captured",
   tapPreviewLabel = "Tap thumbnail to inspect",
+  compact = false,
 }: CameraCaptureFieldProps) {
   const nativeCameraInputRef = useRef<HTMLInputElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -200,15 +202,30 @@ export function CameraCaptureField({
               handleOpenCamera();
             }
           }}
-          className="cursor-pointer border-2 border-dashed border-emerald-200 bg-emerald-50/40 py-0 transition-colors hover:border-emerald-400 hover:bg-emerald-50/70 active:scale-[0.99]"
+          className="cursor-pointer border-2 border-dashed border-emerald-300/80 bg-emerald-50/40 py-0 shadow-none transition-colors hover:border-emerald-500 hover:bg-emerald-50/75 active:scale-[0.99]"
         >
-          <CardContent className="flex flex-col items-center justify-center px-4 py-6 text-center">
-            <div className="mb-2.5 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm">
-              <Camera className="h-5 w-5" />
-            </div>
-            <p className="text-sm font-semibold text-slate-900">{titleLabel}</p>
-            <p className="mt-0.5 text-xs text-slate-500">{subtitleLabel}</p>
-          </CardContent>
+          {compact ? (
+            <CardContent className="flex items-center justify-center gap-2.5 px-4 py-4">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-white shadow-2xs">
+                <Camera className="h-4 w-4" />
+              </div>
+              <span className="text-sm font-semibold text-emerald-900">
+                {titleLabel}
+              </span>
+            </CardContent>
+          ) : (
+            <CardContent className="flex flex-col items-center justify-center px-4 py-6 text-center">
+              <div className="mb-2.5 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm">
+                <Camera className="h-5 w-5" />
+              </div>
+              <p className="text-sm font-semibold text-slate-900">
+                {titleLabel}
+              </p>
+              {subtitleLabel && (
+                <p className="mt-0.5 text-xs text-slate-500">{subtitleLabel}</p>
+              )}
+            </CardContent>
+          )}
         </Card>
       )}
 
