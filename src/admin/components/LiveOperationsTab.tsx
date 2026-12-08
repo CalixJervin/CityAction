@@ -10,29 +10,22 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { CATEGORY_CONFIG } from "@/constants/civic";
+import {
+  CATEGORY_CONFIG,
+  MAP_STAGES,
+  getTicketMapStage,
+  type MapVisualStage,
+} from "@/constants/civic";
 import { cn } from "@/lib/utils";
 import { getAllBarangays } from "@/services/barangayGeoService";
 import { evaluateTicketSla } from "@/services/slaService";
-import type { SlaHealth, Ticket, TicketStatus } from "@/types/civic";
+import type { SlaHealth, Ticket } from "@/types/civic";
 
 interface LiveOperationsTabProps {
   tickets: Ticket[];
   selectedTicketId: string | null;
   onSelectTicket: (ticket: Ticket) => void;
 }
-
-const FILTER_STATUSES: TicketStatus[] = [
-  "Submitted / Pending",
-  "Verified",
-  "Dispatched to [Office]",
-  "In Progress",
-  "Work Completed",
-  "Pending Verification",
-  "Reopened / Disputed",
-  "Resolved",
-  "Rejected",
-];
 
 export function LiveOperationsTab({
   tickets,
@@ -41,21 +34,23 @@ export function LiveOperationsTab({
 }: LiveOperationsTabProps) {
   const barangays = useMemo(() => getAllBarangays(), []);
 
-  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [mapStageFilter, setMapStageFilter] = useState<MapVisualStage | "all">(
+    "all"
+  );
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [barangayFilter, setBarangayFilter] = useState<string>("all");
   const [slaFilter, setSlaFilter] = useState<"all" | SlaHealth>("all");
   const [minUpvotes, setMinUpvotes] = useState<string>("1");
 
   const hasActiveFilters =
-    statusFilter !== "all" ||
+    mapStageFilter !== "all" ||
     categoryFilter !== "all" ||
     barangayFilter !== "all" ||
     slaFilter !== "all" ||
     minUpvotes !== "1";
 
   const resetFilters = () => {
-    setStatusFilter("all");
+    setMapStageFilter("all");
     setCategoryFilter("all");
     setBarangayFilter("all");
     setSlaFilter("all");
@@ -80,7 +75,12 @@ export function LiveOperationsTab({
     const minCount = Number(minUpvotes) || 1;
     return tickets.filter((tk) => {
       if (tk.status === "Archived") return false;
-      if (statusFilter !== "all" && tk.status !== statusFilter) return false;
+      if (
+        mapStageFilter !== "all" &&
+        getTicketMapStage(tk.status) !== mapStageFilter
+      ) {
+        return false;
+      }
       if (categoryFilter !== "all" && tk.category !== categoryFilter)
         return false;
       if (
@@ -97,7 +97,7 @@ export function LiveOperationsTab({
     });
   }, [
     tickets,
-    statusFilter,
+    mapStageFilter,
     categoryFilter,
     barangayFilter,
     slaFilter,
@@ -114,15 +114,25 @@ export function LiveOperationsTab({
             Filters
           </span>
 
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <Select
+            value={mapStageFilter}
+            onValueChange={(value) => {
+              if (value === "all") {
+                setMapStageFilter("all");
+                return;
+              }
+              const stage = MAP_STAGES.find(({ id }) => id === value);
+              if (stage) setMapStageFilter(stage.id);
+            }}
+          >
             <SelectTrigger className="h-8 w-[165px] text-xs">
-              <SelectValue placeholder="All Statuses" />
+              <SelectValue placeholder="All Map Stages" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Statuses</SelectItem>
-              {FILTER_STATUSES.map((s) => (
-                <SelectItem key={s} value={s}>
-                  {s}
+              <SelectItem value="all">All Map Stages</SelectItem>
+              {MAP_STAGES.map((stage) => (
+                <SelectItem key={stage.id} value={stage.id}>
+                  {stage.adminLabel}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -237,13 +247,13 @@ export function LiveOperationsTab({
           <button
             type="button"
             onClick={() =>
-              setStatusFilter((prev) =>
-                prev === "Reopened / Disputed" ? "all" : "Reopened / Disputed"
+              setMapStageFilter((prev) =>
+                prev === "disputed" ? "all" : "disputed"
               )
             }
             className={cn(
               "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors",
-              statusFilter === "Reopened / Disputed"
+              mapStageFilter === "disputed"
                 ? "border-[#c2410c] bg-[#c2410c] text-white"
                 : "border-orange-300 bg-orange-50 text-orange-800 hover:bg-orange-100"
             )}
