@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Download, Search, ShieldAlert } from "lucide-react";
+import { Download, Search, ShieldAlert, X } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,8 @@ import type { SlaHealth, Ticket } from "@/types/civic";
 
 interface QueueSlaTabProps {
   tickets: Ticket[];
+  barangayFilter?: string | null;
+  onClearBarangayFilter?: () => void;
   onOpenTicket: (ticket: Ticket) => void;
 }
 
@@ -32,7 +34,12 @@ function escapeCsv(value: string | number | null | undefined): string {
   return str;
 }
 
-export function QueueSlaTab({ tickets, onOpenTicket }: QueueSlaTabProps) {
+export function QueueSlaTab({
+  tickets,
+  barangayFilter,
+  onClearBarangayFilter,
+  onOpenTicket,
+}: QueueSlaTabProps) {
   const [search, setSearch] = useState("");
   const [slaFilter, setSlaFilter] = useState<"ALL" | SlaHealth>("ALL");
 
@@ -50,6 +57,12 @@ export function QueueSlaTab({ tickets, onOpenTicket }: QueueSlaTabProps) {
         sla: evaluateTicketSla(tk),
       }))
       .filter(({ ticket, sla }) => {
+        if (
+          barangayFilter &&
+          ticket.barangay_name.toLowerCase() !== barangayFilter.toLowerCase()
+        ) {
+          return false;
+        }
         if (slaFilter !== "ALL" && sla.health !== slaFilter) return false;
         if (!q) return true;
         return (
@@ -59,7 +72,7 @@ export function QueueSlaTab({ tickets, onOpenTicket }: QueueSlaTabProps) {
           ticket.category.toLowerCase().includes(q)
         );
       });
-  }, [tickets, search, slaFilter]);
+  }, [tickets, search, slaFilter, barangayFilter]);
 
   const handleExportCsv = () => {
     const headers = [
@@ -152,6 +165,21 @@ export function QueueSlaTab({ tickets, onOpenTicket }: QueueSlaTabProps) {
           </div>
 
           <div className="flex flex-wrap items-center gap-1">
+            {barangayFilter && (
+              <Badge className="mr-1 h-8 gap-1.5 bg-[#0f2942] px-2.5 text-xs font-semibold text-white">
+                Barangay: {barangayFilter}
+                {onClearBarangayFilter && (
+                  <button
+                    type="button"
+                    aria-label="Clear barangay filter"
+                    onClick={onClearBarangayFilter}
+                    className="rounded-full p-0.5 hover:bg-white/20"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                )}
+              </Badge>
+            )}
             {(
               [
                 "ALL",

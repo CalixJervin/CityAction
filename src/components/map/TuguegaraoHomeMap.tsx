@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type maplibregl from "maplibre-gl";
-import { LocateFixed, MapPin, Maximize2 } from "lucide-react";
+import { LocateFixed, Maximize2 } from "lucide-react";
 import { TuguegaraoMap } from "@/components/map/TuguegaraoMap";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ interface TuguegaraoHomeMapProps {
   lng: number;
   lat: number;
   onCenterChange: (lng: number, lat: number) => void;
+  onUserMovePin?: () => void;
   onRequestFullscreen?: () => void;
   useMyLocationLabel: string;
   dragHintLabel: string;
@@ -23,6 +24,7 @@ export function TuguegaraoHomeMap({
   lng,
   lat,
   onCenterChange,
+  onUserMovePin,
   onRequestFullscreen,
   useMyLocationLabel,
   dragHintLabel,
@@ -32,11 +34,14 @@ export function TuguegaraoHomeMap({
 }: TuguegaraoHomeMapProps) {
   const mapRef = useRef<maplibregl.Map | null>(null);
   const onCenterChangeRef = useRef(onCenterChange);
+  const onUserMovePinRef = useRef(onUserMovePin);
   const lastEmittedRef = useRef<{ lng: number; lat: number }>({ lng, lat });
+  const suppressNextMoveEndRef = useRef(false);
   const [locating, setLocating] = useState(false);
   const [mapReady, setMapReady] = useState(false);
 
   onCenterChangeRef.current = onCenterChange;
+  onUserMovePinRef.current = onUserMovePin;
 
   const handleMapLoad = useCallback((mapInstance: maplibregl.Map) => {
     mapRef.current = mapInstance;
@@ -47,6 +52,13 @@ export function TuguegaraoHomeMap({
   }, []);
 
   const handleMoveEnd = useCallback((mapInstance: maplibregl.Map) => {
+    if (suppressNextMoveEndRef.current) {
+      suppressNextMoveEndRef.current = false;
+      const center = mapInstance.getCenter();
+      lastEmittedRef.current = { lng: center.lng, lat: center.lat };
+      return;
+    }
+
     const center = mapInstance.getCenter();
     const prev = lastEmittedRef.current;
     if (
@@ -54,18 +66,20 @@ export function TuguegaraoHomeMap({
       Math.abs(center.lat - prev.lat) > 1e-6
     ) {
       lastEmittedRef.current = { lng: center.lng, lat: center.lat };
+      onUserMovePinRef.current?.();
       onCenterChangeRef.current(center.lng, center.lat);
     }
   }, []);
 
-  // Sync map center if coordinates were updated externally
+  // Sync map center smoothly if coordinates were updated externally (e.g., barangay auto-center)
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
     const prev = lastEmittedRef.current;
     if (Math.abs(lng - prev.lng) > 1e-5 || Math.abs(lat - prev.lat) > 1e-5) {
       lastEmittedRef.current = { lng, lat };
-      map.jumpTo({ center: [lng, lat] });
+      suppressNextMoveEndRef.current = true;
+      map.flyTo({ center: [lng, lat], duration: 450 });
     }
   }, [lng, lat, mapReady]);
 
@@ -78,6 +92,8 @@ export function TuguegaraoHomeMap({
         const nextLng = pos.coords.longitude;
         const nextLat = pos.coords.latitude;
         lastEmittedRef.current = { lng: nextLng, lat: nextLat };
+        suppressNextMoveEndRef.current = true;
+        onUserMovePinRef.current?.();
         mapRef.current?.flyTo({
           center: [nextLng, nextLat],
           zoom: Math.max(mapRef.current.getZoom(), 16),
@@ -108,17 +124,29 @@ export function TuguegaraoHomeMap({
         onMoveEnd={handleMoveEnd}
       />
 
-      {/* Fixed non-movable center pin: citizens drag the map underneath */}
+      {/* Fixed non-movable classic teardrop center pin: citizens drag the map underneath */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 flex items-center justify-center"
       >
-        <div className="-mt-7 flex flex-col items-center">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-white bg-rose-600 text-white shadow-lg">
-            <MapPin className="h-5 w-5 fill-white text-rose-600" />
-          </div>
-          <div className="h-2.5 w-2.5 -mt-1 rotate-45 bg-rose-600 shadow" />
-          <div className="mt-0.5 h-1.5 w-4 rounded-full bg-slate-900/30 blur-[1px]" />
+        <div className="relative flex flex-col items-center -translate-y-[21px]">
+          <svg
+            width="36"
+            height="44"
+            viewBox="0 0 36 44"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            className="drop-shadow-md"
+          >
+            <path
+              d="M18 1.5C8.8873 1.5 1.5 8.8873 1.5 18C1.5 29.8 18 42.5 18 42.5C18 42.5 34.5 29.8 34.5 18C34.5 8.8873 27.1127 1.5 18 1.5Z"
+              fill="#ef4444"
+              stroke="#ffffff"
+              strokeWidth="2"
+            />
+            <circle cx="18" cy="17.5" r="7" fill="#ffffff" />
+          </svg>
+          <span className="-mt-1 h-2 w-6 rounded-full bg-slate-900/25 blur-[1px]" />
         </div>
       </div>
 

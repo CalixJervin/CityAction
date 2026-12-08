@@ -86,6 +86,101 @@ export const CATEGORY_CONFIG: Array<{
   },
 ];
 
+export type MapVisualStage =
+  | "pending_review"
+  | "active_work"
+  | "awaiting_citizen"
+  | "resolved"
+  | "rejected"
+  | "disputed";
+
+export interface MapStageMeta {
+  id: MapVisualStage;
+  adminLabel: string;
+  citizenLabel: string;
+  hex: string;
+  pillClass: string;
+  iconImageId: string;
+}
+
+export const MAP_STAGES: MapStageMeta[] = [
+  {
+    id: "pending_review",
+    adminLabel: "Pending review",
+    citizenLabel: "Under review",
+    hex: "#64748B",
+    pillClass: "bg-slate-100 text-slate-700 border-slate-300",
+    iconImageId: "stage-icon-pending_review",
+  },
+  {
+    id: "active_work",
+    adminLabel: "Active",
+    citizenLabel: "In progress",
+    hex: "#1D4ED8",
+    pillClass: "bg-blue-50 text-blue-800 border-blue-300",
+    iconImageId: "stage-icon-active_work",
+  },
+  {
+    id: "awaiting_citizen",
+    adminLabel: "Awaiting citizen",
+    citizenLabel: "Needs photo",
+    hex: "#7E22CE",
+    pillClass: "bg-purple-50 text-purple-800 border-purple-300",
+    iconImageId: "stage-icon-awaiting_citizen",
+  },
+  {
+    id: "resolved",
+    adminLabel: "Resolved",
+    citizenLabel: "Fixed",
+    hex: "#15803D",
+    pillClass: "bg-emerald-50 text-emerald-800 border-emerald-300",
+    iconImageId: "stage-icon-resolved",
+  },
+  {
+    id: "rejected",
+    adminLabel: "Rejected",
+    citizenLabel: "Rejected",
+    hex: "#27272A",
+    pillClass: "bg-zinc-100 text-zinc-800 border-zinc-300",
+    iconImageId: "stage-icon-rejected",
+  },
+  {
+    id: "disputed",
+    adminLabel: "Disputed",
+    citizenLabel: "Reopened",
+    hex: "#EA580C",
+    pillClass: "bg-orange-50 text-orange-800 border-orange-300",
+    iconImageId: "stage-icon-disputed",
+  },
+];
+
+export const MAP_STAGE_BY_ID: Record<MapVisualStage, MapStageMeta> =
+  Object.fromEntries(MAP_STAGES.map((stage) => [stage.id, stage])) as Record<
+    MapVisualStage,
+    MapStageMeta
+  >;
+
+export function getTicketMapStage(status: TicketStatus): MapVisualStage {
+  switch (status) {
+    case "Submitted / Pending":
+      return "pending_review";
+    case "Verified":
+    case "Dispatched to [Office]":
+    case "In Progress":
+      return "active_work";
+    case "Work Completed":
+    case "Pending Verification":
+      return "awaiting_citizen";
+    case "Resolved":
+    case "Archived":
+      return "resolved";
+    case "Rejected":
+      return "rejected";
+    case "Reopened / Disputed":
+      return "disputed";
+  }
+}
+
 export const STATUS_COLORS: Record<
   TicketStatus,
   {
@@ -94,43 +189,43 @@ export const STATUS_COLORS: Record<
   }
 > = {
   "Submitted / Pending": {
-    hex: "#b45309",
-    badgeClass: "bg-amber-50 text-amber-800 border-amber-300",
+    hex: "#64748B",
+    badgeClass: "bg-slate-100 text-slate-700 border-slate-300",
   },
   Verified: {
-    hex: "#0369a1",
+    hex: "#1D4ED8",
     badgeClass: "bg-sky-50 text-sky-800 border-sky-300",
   },
   "Dispatched to [Office]": {
-    hex: "#1e40af",
-    badgeClass: "bg-blue-50 text-blue-900 border-blue-300",
+    hex: "#1D4ED8",
+    badgeClass: "bg-blue-50 text-blue-800 border-blue-300",
   },
   "In Progress": {
-    hex: "#4338ca",
-    badgeClass: "bg-indigo-50 text-indigo-800 border-indigo-300",
+    hex: "#1D4ED8",
+    badgeClass: "bg-blue-50 text-blue-900 border-blue-300",
   },
   "Work Completed": {
-    hex: "#0f766e",
-    badgeClass: "bg-teal-50 text-teal-800 border-teal-300",
+    hex: "#7E22CE",
+    badgeClass: "bg-purple-50 text-purple-800 border-purple-300",
   },
   "Pending Verification": {
-    hex: "#0f766e",
-    badgeClass: "bg-teal-50 text-teal-900 border-teal-400",
+    hex: "#7E22CE",
+    badgeClass: "bg-purple-50 text-purple-900 border-purple-300",
   },
   Resolved: {
-    hex: "#15803d",
+    hex: "#15803D",
     badgeClass: "bg-emerald-50 text-emerald-800 border-emerald-300",
   },
   Rejected: {
-    hex: "#9f1239",
-    badgeClass: "bg-rose-50 text-rose-800 border-rose-300",
+    hex: "#27272A",
+    badgeClass: "bg-zinc-100 text-zinc-800 border-zinc-400",
   },
   "Reopened / Disputed": {
-    hex: "#c2410c",
+    hex: "#EA580C",
     badgeClass: "bg-orange-50 text-orange-800 border-orange-300",
   },
   Archived: {
-    hex: "#475569",
+    hex: "#64748B",
     badgeClass: "bg-slate-100 text-slate-700 border-slate-300",
   },
 };

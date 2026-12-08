@@ -3,11 +3,18 @@ import type maplibregl from "maplibre-gl";
 import type { FeatureCollection, Point } from "geojson";
 import { LocateFixed, Minus, Plus } from "lucide-react";
 import { TuguegaraoMap } from "@/components/map/TuguegaraoMap";
+import {
+  OWN_REPORT_RING_IMAGE_ID,
+  ensureConfirmationBadgeSprites,
+  getConfirmBadgeImageId,
+  registerMapStageSprites,
+} from "@/components/map/mapStageSprites";
 import { Button } from "@/components/ui/button";
 import {
-  STATUS_COLORS,
+  MAP_STAGE_BY_ID,
   TUGUEGARAO_CENTER,
   TUGUEGARAO_DEFAULT_ZOOM,
+  getTicketMapStage,
 } from "@/constants/civic";
 import type { Ticket } from "@/types/civic";
 
@@ -23,9 +30,11 @@ interface TuguegaraoReportsMapProps {
 }
 
 const SOURCE_ID = "citizen-reports-source";
+const OWN_RING_LAYER_ID = "citizen-reports-own-ring";
 const SELECTED_RING_LAYER_ID = "citizen-reports-selected-ring";
 const CIRCLES_LAYER_ID = "citizen-reports-circles";
-const COUNTS_LAYER_ID = "citizen-reports-counts";
+const STAGE_ICONS_LAYER_ID = "citizen-reports-stage-icons";
+const BADGE_COUNTS_LAYER_ID = "citizen-reports-badge-counts";
 
 export function TuguegaraoReportsMap({
   tickets,
@@ -50,20 +59,27 @@ export function TuguegaraoReportsMap({
   const geojsonData = useMemo<FeatureCollection<Point>>(() => {
     return {
       type: "FeatureCollection",
-      features: tickets.map((ticket) => ({
-        type: "Feature",
-        geometry: {
-          type: "Point",
-          coordinates: [ticket.lng, ticket.lat],
-        },
-        properties: {
-          ticket_id: ticket.ticket_id,
-          confirmation_count: ticket.confirmation_count,
-          status_hex: STATUS_COLORS[ticket.status]?.hex ?? "#0369a1",
-          is_own: ticket.reporter_device_id === deviceId,
-          is_selected: ticket.ticket_id === selectedTicketId,
-        },
-      })),
+      features: tickets.map((ticket) => {
+        const stage = getTicketMapStage(ticket.status);
+        const stageMeta = MAP_STAGE_BY_ID[stage];
+        return {
+          type: "Feature",
+          geometry: {
+            type: "Point",
+            coordinates: [ticket.lng, ticket.lat],
+          },
+          properties: {
+            ticket_id: ticket.ticket_id,
+            confirmation_count: ticket.confirmation_count,
+            stage_id: stage,
+            stage_hex: stageMeta.hex,
+            stage_icon: stageMeta.iconImageId,
+            badge_icon: getConfirmBadgeImageId(ticket.confirmation_count),
+            is_own: ticket.reporter_device_id === deviceId,
+            is_selected: ticket.ticket_id === selectedTicketId,
+          },
+        };
+      }),
     };
   }, [tickets, deviceId, selectedTicketId]);
 
@@ -71,9 +87,28 @@ export function TuguegaraoReportsMap({
     (mapInstance: maplibregl.Map) => {
       mapRef.current = mapInstance;
 
+      registerMapStageSprites(mapInstance);
+      ensureConfirmationBadgeSprites(
+        mapInstance,
+        ticketsRef.current.map((tk) => tk.confirmation_count)
+      );
+
       mapInstance.addSource(SOURCE_ID, {
         type: "geojson",
         data: geojsonData,
+      });
+
+      mapInstance.addLayer({
+        id: OWN_RING_LAYER_ID,
+        type: "symbol",
+        source: SOURCE_ID,
+        filter: ["==", ["get", "is_own"], true],
+        layout: {
+          "icon-image": OWN_REPORT_RING_IMAGE_ID,
+          "icon-size": ["interpolate", ["linear"], ["zoom"], 12, 0.78, 14, 0.94, 16, 1.06],
+          "icon-allow-overlap": true,
+          "icon-ignore-placement": true,
+        },
       });
 
       mapInstance.addLayer({
@@ -82,7 +117,7 @@ export function TuguegaraoReportsMap({
         source: SOURCE_ID,
         filter: ["==", ["get", "is_selected"], true],
         paint: {
-          "circle-radius": 16,
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 13.5, 14, 16.5, 16, 18.5],
           "circle-color": "transparent",
           "circle-stroke-width": 2.5,
           "circle-stroke-color": "#0f2942",
@@ -94,38 +129,40 @@ export function TuguegaraoReportsMap({
         type: "circle",
         source: SOURCE_ID,
         paint: {
-          "circle-radius": ["case", ["get", "is_selected"], 12.5, 11],
-          "circle-color": ["get", "status_hex"],
-          "circle-stroke-width": ["case", ["get", "is_own"], 2.5, 1.75],
-          "circle-stroke-color": [
-            "case",
-            ["get", "is_own"],
-            "#0f172a",
-            "#ffffff",
-          ],
-          "circle-opacity": 0.96,
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 9, 14, 11, 16, 12.5],
+          "circle-color": ["get", "stage_hex"],
+          "circle-stroke-width": 2,
+          "circle-stroke-color": "#ffffff",
+          "circle-opacity": 0.97,
         },
       });
 
-      if (mapInstance.getStyle().glyphs) {
-        mapInstance.addLayer({
-          id: COUNTS_LAYER_ID,
-          type: "symbol",
-          source: SOURCE_ID,
-          layout: {
-            "text-field": ["to-string", ["get", "confirmation_count"]],
-            "text-font": ["Noto Sans Bold"],
-            "text-size": 10.5,
-            "text-allow-overlap": true,
-            "text-ignore-placement": true,
-          },
-          paint: {
-            "text-color": "#ffffff",
-          },
-        });
-      }
+      mapInstance.addLayer({
+        id: STAGE_ICONS_LAYER_ID,
+        type: "symbol",
+        source: SOURCE_ID,
+        layout: {
+          "icon-image": ["get", "stage_icon"],
+          "icon-size": ["interpolate", ["linear"], ["zoom"], 12, 0.62, 14, 0.76, 16, 0.86],
+          "icon-allow-overlap": true,
+          "icon-ignore-placement": true,
+        },
+      });
 
-      mapInstance.on("click", CIRCLES_LAYER_ID, (e) => {
+      mapInstance.addLayer({
+        id: BADGE_COUNTS_LAYER_ID,
+        type: "symbol",
+        source: SOURCE_ID,
+        layout: {
+          "icon-image": ["get", "badge_icon"],
+          "icon-size": ["interpolate", ["linear"], ["zoom"], 12, 0.68, 14, 0.82, 16, 0.92],
+          "icon-offset": [21, -19],
+          "icon-allow-overlap": true,
+          "icon-ignore-placement": true,
+        },
+      });
+
+      const handlePinClick = (e: maplibregl.MapLayerMouseEvent) => {
         const clickedId = e.features?.[0]?.properties?.ticket_id as
           | string
           | undefined;
@@ -134,14 +171,21 @@ export function TuguegaraoReportsMap({
           (tk) => tk.ticket_id === clickedId
         );
         if (found) onSelectTicketRef.current(found);
-      });
+      };
 
-      mapInstance.on("mouseenter", CIRCLES_LAYER_ID, () => {
-        mapInstance.getCanvas().style.cursor = "pointer";
-      });
-      mapInstance.on("mouseleave", CIRCLES_LAYER_ID, () => {
-        mapInstance.getCanvas().style.cursor = "";
-      });
+      for (const layerId of [
+        CIRCLES_LAYER_ID,
+        STAGE_ICONS_LAYER_ID,
+        BADGE_COUNTS_LAYER_ID,
+      ]) {
+        mapInstance.on("click", layerId, handlePinClick);
+        mapInstance.on("mouseenter", layerId, () => {
+          mapInstance.getCanvas().style.cursor = "pointer";
+        });
+        mapInstance.on("mouseleave", layerId, () => {
+          mapInstance.getCanvas().style.cursor = "";
+        });
+      }
 
       setMapReady(true);
     },
@@ -158,13 +202,17 @@ export function TuguegaraoReportsMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
+    ensureConfirmationBadgeSprites(
+      map,
+      tickets.map((tk) => tk.confirmation_count)
+    );
     const src = map.getSource(SOURCE_ID) as
       | maplibregl.GeoJSONSource
       | undefined;
     if (src) {
       src.setData(geojsonData);
     }
-  }, [geojsonData, mapReady]);
+  }, [geojsonData, tickets, mapReady]);
 
   // Center map on selected ticket
   useEffect(() => {
@@ -264,11 +312,11 @@ export function TuguegaraoReportsMap({
 
         <div className="flex shrink-0 items-center gap-3 text-[11px] font-medium text-slate-600">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full border-2 border-slate-900 bg-white" />
+            <span className="h-3 w-3 rounded-full border-2 border-dashed border-slate-900 bg-white" />
             {yourPinLabel}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#0f766e]" />
+            <span className="h-2.5 w-2.5 rounded-full bg-[#7E22CE]" />
             {verifyLabel}
           </span>
         </div>

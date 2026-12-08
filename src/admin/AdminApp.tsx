@@ -177,6 +177,9 @@ export function AdminApp() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [ticketsVersion, setTicketsVersion] = useState(0);
   const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
+  const [queueBarangayFilter, setQueueBarangayFilter] = useState<string | null>(
+    null
+  );
   const [sheetOpen, setSheetOpen] = useState(false);
   const [proxyOpen, setProxyOpen] = useState(false);
 
@@ -211,6 +214,11 @@ export function AdminApp() {
     setSheetOpen(true);
   }, []);
 
+  const handleSheetOpenChange = useCallback((open: boolean) => {
+    setSheetOpen(open);
+    if (!open) setSelectedTicketId(null);
+  }, []);
+
   const sectionHeaderMeta: Record<
     AdminSectionId,
     { title: string; subtitle: string }
@@ -227,7 +235,7 @@ export function AdminApp() {
     analytics: {
       title: "Reports & Hotspots",
       subtitle:
-        "Recurring completed repair locations, office turnaround times, and top issue types",
+        "Resolved and archived tickets only — open and pending reports never appear here",
     },
   };
 
@@ -312,11 +320,19 @@ export function AdminApp() {
           {activeSection === "queue" && (
             <QueueSlaTab
               tickets={allTickets}
+              barangayFilter={queueBarangayFilter}
+              onClearBarangayFilter={() => setQueueBarangayFilter(null)}
               onOpenTicket={handleOpenTicket}
             />
           )}
           {activeSection === "analytics" && (
-            <AnalyticsTab tickets={allTickets} />
+            <AnalyticsTab
+              tickets={allTickets}
+              onViewBarangayInQueue={(barangayName) => {
+                setQueueBarangayFilter(barangayName);
+                setActiveSection("queue");
+              }}
+            />
           )}
         </main>
       </div>
@@ -325,7 +341,7 @@ export function AdminApp() {
       <TicketActionSheet
         ticket={selectedTicket}
         open={sheetOpen}
-        onOpenChange={setSheetOpen}
+        onOpenChange={handleSheetOpenChange}
         onTicketUpdated={refreshTickets}
       />
 

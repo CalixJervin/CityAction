@@ -27,6 +27,7 @@ import { CATEGORY_CONFIG, TUGUEGARAO_CENTER } from "@/constants/civic";
 import {
   detectBarangayAtPoint,
   getAllBarangays,
+  getBarangayCenter,
 } from "@/services/barangayGeoService";
 import { ticketService } from "@/services/ticketService";
 import type {
@@ -96,6 +97,7 @@ export function ProxyReportDialog({
   const [barangayName, setBarangayName] = useState("");
   const [isBarangayManuallyOverridden, setIsBarangayManuallyOverridden] =
     useState(false);
+  const [hasUserMovedPin, setHasUserMovedPin] = useState(false);
   const [isOutOfBounds, setIsOutOfBounds] = useState(false);
   const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
   const [description, setDescription] = useState("");
@@ -137,6 +139,18 @@ export function ProxyReportDialog({
   const handleManualBarangay = (bgy: BarangayOption) => {
     setBarangayId(bgy.psgcCode);
     setBarangayName(bgy.name);
+
+    if (!hasUserMovedPin) {
+      const center = getBarangayCenter(bgy.psgcCode);
+      if (center) {
+        setLng(center.lng);
+        setLat(center.lat);
+        setIsOutOfBounds(false);
+        setIsBarangayManuallyOverridden(false);
+        return;
+      }
+    }
+
     setIsBarangayManuallyOverridden(true);
   };
 
@@ -194,6 +208,7 @@ export function ProxyReportDialog({
     setDescription("");
     setPhotoDataUrl(null);
     setIsBarangayManuallyOverridden(false);
+    setHasUserMovedPin(false);
     onOpenChange(false);
     onCreated(created);
   };
@@ -312,6 +327,7 @@ export function ProxyReportDialog({
               lng={lng}
               lat={lat}
               onCenterChange={handlePinChange}
+              onUserMovePin={() => setHasUserMovedPin(true)}
               useMyLocationLabel="Center GPS"
               dragHintLabel="Drag map to move pin"
               className="h-[190px]"

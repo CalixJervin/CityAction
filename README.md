@@ -7,6 +7,8 @@ A responsive civic reporting prototype for Tuguegarao City that connects residen
 
 This project is a frontend prototype. Ticket records are stored in browser `localStorage`, offline drafts in IndexedDB, and no real backend or authentication service is connected.
 
+The project follows the **Civic Issue Tracking System - System Overview (SSOT), v1.1** and the companion **Prototype Development Guide**. The SSOT is authoritative for system rules; this README documents the current implementation and should be updated when prototype behavior changes.
+
 ## Highlights
 
 ### Citizen PWA
@@ -52,22 +54,37 @@ The mock workflow supports the following statuses:
 
 Reports may also become `Rejected`, `Reopened / Disputed`, or `Archived`.
 
-Citizen and admin updates are synchronized between browser tabs through the shared `localStorage` ticket store. Resolved and rejected reports remain visible for four days before archival behavior removes them from normal visible lists.
+Citizen and admin updates are synchronized between browser tabs through the shared `localStorage` ticket store. Resolved and rejected reports remain visible for the configurable 3–5 day prototype window, with four days used as the default, before archival behavior removes them from normal visible lists.
 
 ## Report Categories and SLAs
 
 | Category | Target SLA | Typical office |
 |---|---:|---|
 | Drainage / Flooding | 24 hours | City Engineering / CENRO |
-| Garbage / Solid Waste | 24 hours | CENRO |
-| Water / Sewerage | 24 hours | City Engineering / POSU |
-| Streetlights | 48 hours | City Engineering |
-| Illegal Dumping | 48 hours | CENRO |
-| Environment | 72 hours | CENRO |
 | Roads / Potholes | 5 days | City Engineering |
-| Public Infrastructure / Public Facilities | 5 days | City Engineering / POSU |
+| Water / Sewerage | 24 hours for hazardous cases | City Engineering / POSU |
+| Streetlights | To be finalized | City Engineering |
+| Garbage / Solid Waste | To be finalized | CENRO |
+| Illegal Dumping | To be finalized | CENRO |
+| Public Infrastructure / Public Facilities | To be finalized | City Engineering / POSU |
+| Environment | To be finalized | CENRO |
 
-SLA health is classified as **Not Started**, **On Track**, **Nearing Deadline**, or **Overdue**. For active reports, the timer starts when the ticket is first dispatched.
+SLA targets not yet marked "To be finalized" in the SSOT remain open decision items. SLA health is classified as **Not Started**, **On Track**, **Nearing Deadline**, or **Overdue**. For active reports, the timer starts when the ticket is first dispatched.
+
+## Map Status Stages
+
+Every live map uses six visual stages rather than nine separate status colors:
+
+| Stage | Statuses | Citizen-facing label |
+|---|---|---|
+| Pending Review | Submitted / Pending | Pending |
+| Active | Verified, Dispatched, In Progress | In Progress |
+| Needs Citizen Input | Work Completed, Pending Verification | Needs Your Photo |
+| Resolved | Resolved | Resolved |
+| Rejected | Rejected | Rejected |
+| Disputed / Reopened | Reopened / Disputed | Reopened |
+
+Archived tickets are excluded from live maps and appear only in analytics. Pins use stage fill color plus a stage icon and expose the exact status as text in the detail panel or drawer.
 
 ## Maps and Offline Support
 

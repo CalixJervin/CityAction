@@ -28,13 +28,16 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import {
   ARCHIVE_VISIBILITY_DAYS,
+  MAP_STAGE_BY_ID,
   STATUS_COLORS,
+  getTicketMapStage,
   isOpenForDeduplication,
+  type MapVisualStage,
 } from "@/constants/civic";
 import { t } from "@/i18n/translations";
 import { cn } from "@/lib/utils";
 import { ticketService } from "@/services/ticketService";
-import type { LanguageCode, Ticket } from "@/types/civic";
+import type { LanguageCode, Ticket, TicketStatus } from "@/types/civic";
 
 interface ReportsTabProps {
   lang: LanguageCode;
@@ -42,6 +45,35 @@ interface ReportsTabProps {
   tickets: Ticket[];
   initialSelectedTicketId: string | null;
   onTicketsMutated: () => void;
+}
+
+const CITIZEN_STAGE_ORDER: MapVisualStage[] = [
+  "pending_review",
+  "active_work",
+  "awaiting_citizen",
+  "resolved",
+  "disputed",
+  "rejected",
+];
+
+function getProgressStepIndex(status: TicketStatus): number {
+  switch (status) {
+    case "Submitted / Pending":
+      return 0;
+    case "Verified":
+    case "Dispatched to [Office]":
+    case "In Progress":
+    case "Reopened / Disputed":
+      return 1;
+    case "Work Completed":
+    case "Pending Verification":
+      return 2;
+    case "Resolved":
+    case "Archived":
+      return 3;
+    case "Rejected":
+      return -1;
+  }
 }
 
 function formatShortTimestamp(iso: string): string {
@@ -68,6 +100,7 @@ export function ReportsTab({
   onTicketsMutated,
 }: ReportsTabProps) {
   const copy = t(lang);
+  const [stageFilter, setStageFilter] = useState<"all" | MapVisualStage>("all");
   const [searchQuery, setSearchQuery] = useState(
     initialSelectedTicketId ?? ""
   );
@@ -86,10 +119,31 @@ export function ReportsTab({
 
   useEffect(() => {
     if (initialSelectedTicketId) {
+      setStageFilter("all");
       setSearchQuery(initialSelectedTicketId);
       setSelectedTicketId(initialSelectedTicketId);
     }
   }, [initialSelectedTicketId]);
+
+  const stageCounts = useMemo(() => {
+    const counts: Record<MapVisualStage, number> = {
+      pending_review: 0,
+      active_work: 0,
+      awaiting_citizen: 0,
+      resolved: 0,
+      rejected: 0,
+      disputed: 0,
+    };
+    for (const tk of tickets) {
+      counts[getTicketMapStage(tk.status)] += 1;
+    }
+    return counts;
+  }, [tickets]);
+
+  const stageFilteredTickets = useMemo(() => {
+    if (stageFilter === "all") return tickets;
+    return tickets.filter((tk) => getTicketMapStage(tk.status) === stageFilter);
+  }, [tickets, stageFilter]);
 
   const activeTicket = useMemo(() => {
     if (selectedTicketId) {
@@ -103,12 +157,21 @@ export function ReportsTab({
 
   const sortedTickets = useMemo(
     () =>
-      [...tickets].sort(
+      [...stageFilteredTickets].sort(
         (left, right) =>
           Date.parse(right.created_at) - Date.parse(left.created_at)
       ),
-    [tickets]
+    [stageFilteredTickets]
   );
+
+  const stageLabels: Record<MapVisualStage, string> = {
+    pending_review: copy.stagePendingReview,
+    active_work: copy.stageActiveWork,
+    awaiting_citizen: copy.stageAwaitingCitizen,
+    resolved: copy.stageResolved,
+    rejected: copy.stageRejected,
+    disputed: copy.stageDisputed,
+  };
 
   const visibleChips = useMemo(() => {
     if (showAllChips || sortedTickets.length <= 5) {
@@ -169,9 +232,72 @@ export function ReportsTab({
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
+      {/* Stage Filter Pills at Top */}
+      <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-slate-200 bg-white px-4 py-2">
+        <button
+          type="button"
+          onClick={() => setStageFilter("all")}
+          className={cn(
+            "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors",
+            stageFilter === "all"
+              ? "border-[#0f2942] bg-[#0f2942] text-white"
+              : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+          )}
+        >
+          <span>{copy.stageAll}</span>
+          <span
+            className={cn(
+              "rounded-full px-1.5 text-[10px] tabular-nums",
+              stageFilter === "all"
+                ? "bg-white/20 text-white"
+                : "bg-slate-200/80 text-slate-600"
+            )}
+          >
+            {tickets.length}
+          </span>
+        </button>
+
+        {CITIZEN_STAGE_ORDER.map((stageId) => {
+          const meta = MAP_STAGE_BY_ID[stageId];
+          const count = stageCounts[stageId];
+          const isActive = stageFilter === stageId;
+          return (
+            <button
+              key={stageId}
+              type="button"
+              onClick={() =>
+                setStageFilter((prev) => (prev === stageId ? "all" : stageId))
+              }
+              className={cn(
+                "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors",
+                isActive
+                  ? "border-[#0f2942] bg-[#0f2942] text-white"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              )}
+            >
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{
+                  backgroundColor: isActive ? "#ffffff" : meta.hex,
+                }}
+              />
+              <span>{stageLabels[stageId]}</span>
+              <span
+                className={cn(
+                  "rounded-full px-1 text-[10px] tabular-nums",
+                  isActive ? "text-slate-200" : "text-slate-400"
+                )}
+              >
+                {count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
       {/* ~1/3 screen height Reports Map */}
       <TuguegaraoReportsMap
-        tickets={tickets}
+        tickets={stageFilteredTickets}
         selectedTicketId={activeTicket?.ticket_id ?? null}
         deviceId={deviceId}
         onSelectTicket={handleSelectTicket}
@@ -207,12 +333,7 @@ export function ReportsTab({
 
         {/* 6 quick ticket chips below search (5 tickets + 6th toggle chip) */}
         {!activeTicket && !searchQuery.trim() && sortedTickets.length > 0 && (
-          <div
-            className={cn(
-              "mt-2.5 flex gap-1.5 pb-0.5",
-              showAllChips ? "flex-wrap" : "overflow-x-auto"
-            )}
-          >
+          <div className="mt-2.5 grid grid-cols-3 gap-2 pb-0.5">
             {visibleChips.map((tk) => {
               const shortCode = tk.ticket_id.replace("TUG-2026-", "#");
               const dotHex = STATUS_COLORS[tk.status]?.hex ?? "#475569";
@@ -221,13 +342,13 @@ export function ReportsTab({
                   key={tk.ticket_id}
                   type="button"
                   onClick={() => handleSelectTicket(tk)}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50"
                 >
                   <span
-                    className="h-2 w-2 rounded-full"
+                    className="h-2 w-2 shrink-0 rounded-full"
                     style={{ backgroundColor: dotHex }}
                   />
-                  {shortCode}
+                  <span className="truncate">{shortCode}</span>
                 </button>
               );
             })}
@@ -236,7 +357,7 @@ export function ReportsTab({
               <button
                 type="button"
                 onClick={() => setShowAllChips((prev) => !prev)}
-                className="inline-flex shrink-0 items-center rounded-full border border-slate-300 bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200"
+                className="inline-flex items-center justify-center rounded-full border border-slate-300 bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200"
               >
                 {showAllChips
                   ? copy.showLessChips
@@ -286,15 +407,72 @@ export function ReportsTab({
               </Badge>
             </div>
 
+            {/* 4-Step Citizen Progress Stepper */}
+            {activeTicket.status !== "Rejected" ? (
+              <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+                {activeTicket.status === "Reopened / Disputed" && (
+                  <p className="mb-2 text-[11px] font-semibold text-[#c2410c]">
+                    {copy.stageDisputed} — Returned to Action Center for
+                    re-inspection
+                  </p>
+                )}
+                <div className="grid grid-cols-4 gap-1.5">
+                  {[
+                    { idx: 0, label: copy.stagePendingReview, hex: "#64748B" },
+                    { idx: 1, label: copy.stageActiveWork, hex: "#1D4ED8" },
+                    { idx: 2, label: copy.stageAwaitingCitizen, hex: "#7E22CE" },
+                    { idx: 3, label: copy.stageResolved, hex: "#15803D" },
+                  ].map((step) => {
+                    const currentIdx = getProgressStepIndex(
+                      activeTicket.status
+                    );
+                    const reached = currentIdx >= step.idx;
+                    const isCurrent = currentIdx === step.idx;
+                    return (
+                      <div key={step.idx} className="space-y-1">
+                        <div
+                          className={cn(
+                            "h-1.5 w-full rounded-full transition-colors",
+                            reached ? "" : "bg-slate-200"
+                          )}
+                          style={
+                            reached
+                              ? { backgroundColor: step.hex }
+                              : undefined
+                          }
+                        />
+                        <p
+                          className={cn(
+                            "truncate text-[10px] leading-tight",
+                            isCurrent
+                              ? "font-bold text-slate-900"
+                              : reached
+                                ? "font-semibold text-slate-600"
+                                : "font-medium text-slate-400"
+                          )}
+                        >
+                          {step.label}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-semibold text-slate-700">
+                {copy.stageRejected} — {copy.ticketDeclined}
+              </div>
+            )}
+
             {/* CONDITIONAL BANNER 1: Pending Verification / Work Completed */}
             {(activeTicket.status === "Pending Verification" ||
               activeTicket.status === "Work Completed") && (
-              <Alert className="border-teal-300 bg-teal-50 text-teal-950">
-                <CheckCircle2 className="h-4 w-4 text-teal-700" />
-                <AlertTitle className="text-xs font-bold text-teal-950">
+              <Alert className="border-purple-300 bg-purple-50 text-purple-950">
+                <CheckCircle2 className="h-4 w-4 text-[#7E22CE]" />
+                <AlertTitle className="text-xs font-bold text-purple-950">
                   {copy.verifyBannerTitle}
                 </AlertTitle>
-                <AlertDescription className="mt-1 space-y-2.5 text-xs text-teal-800">
+                <AlertDescription className="mt-1 space-y-2.5 text-xs text-purple-900">
                   <p>
                     {activeTicket.primary_office_name ?? "Field crew"} logged
                     work completed. Upload an after-photo to confirm and close
@@ -307,7 +485,7 @@ export function ReportsTab({
                       setPendingAfterPhoto(null);
                       setAfterPhotoModalOpen(true);
                     }}
-                    className="h-9 w-full gap-1.5 bg-teal-700 text-xs font-semibold text-white hover:bg-teal-800"
+                    className="h-9 w-full gap-1.5 bg-[#7E22CE] text-xs font-semibold text-white hover:bg-[#6B21A8]"
                   >
                     <Camera className="h-3.5 w-3.5" />
                     {copy.verifyBannerBtn}
@@ -419,7 +597,16 @@ export function ReportsTab({
                 </Card>
 
                 {/* After Proof / Placeholder */}
-                <Card className="overflow-hidden border-slate-200 bg-white py-0 shadow-none">
+                <Card
+                  className={cn(
+                    "overflow-hidden py-0 shadow-none",
+                    !activeTicket.after_photo_url &&
+                      (activeTicket.status === "Work Completed" ||
+                        activeTicket.status === "Pending Verification")
+                      ? "border-dashed border-purple-300 bg-purple-50/70"
+                      : "border-slate-200 bg-white"
+                  )}
+                >
                   {activeTicket.after_photo_url ? (
                     <button
                       type="button"
@@ -438,6 +625,21 @@ export function ReportsTab({
                       />
                       <span className="absolute bottom-1.5 left-1.5 rounded bg-emerald-700/90 px-1.5 py-0.5 text-[10px] font-semibold text-white">
                         {copy.afterProof}
+                      </span>
+                    </button>
+                  ) : activeTicket.status === "Work Completed" ||
+                    activeTicket.status === "Pending Verification" ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPendingAfterPhoto(null);
+                        setAfterPhotoModalOpen(true);
+                      }}
+                      className="flex h-20 w-full flex-col items-center justify-center gap-1 p-2 text-center text-[#7E22CE] transition-colors hover:bg-purple-100/60"
+                    >
+                      <Camera className="h-4 w-4" />
+                      <span className="text-[10px] font-semibold">
+                        {copy.tapToSnapAfterPhoto}
                       </span>
                     </button>
                   ) : (
@@ -563,7 +765,7 @@ export function ReportsTab({
               type="button"
               disabled={!pendingAfterPhoto}
               onClick={handleSubmitAfterPhoto}
-              className="flex-1 bg-teal-700 text-white hover:bg-teal-800"
+              className="flex-1 bg-[#7E22CE] text-white hover:bg-[#6B21A8]"
             >
               Confirm Fix
             </Button>

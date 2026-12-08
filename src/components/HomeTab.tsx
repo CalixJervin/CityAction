@@ -58,6 +58,7 @@ import { t } from "@/i18n/translations";
 import {
   detectBarangayAtPoint,
   getAllBarangays,
+  getBarangayCenter,
 } from "@/services/barangayGeoService";
 import {
   clearReportDraft,
@@ -98,6 +99,7 @@ export function HomeTab({
   const [barangayName, setBarangayName] = useState<string>("");
   const [isBarangayManuallyOverridden, setIsBarangayManuallyOverridden] =
     useState(false);
+  const [hasUserMovedPin, setHasUserMovedPin] = useState(false);
   const [isOutOfBounds, setIsOutOfBounds] = useState(false);
   const [description, setDescription] = useState("");
   const [mobileNumber, setMobileNumber] = useState("");
@@ -235,6 +237,18 @@ export function HomeTab({
   const handleManualBarangaySelect = (barangay: BarangayOption) => {
     setBarangayId(barangay.psgcCode);
     setBarangayName(barangay.name);
+
+    if (!hasUserMovedPin) {
+      const center = getBarangayCenter(barangay.psgcCode);
+      if (center) {
+        setLng(center.lng);
+        setLat(center.lat);
+        setIsOutOfBounds(false);
+        setIsBarangayManuallyOverridden(false);
+        return;
+      }
+    }
+
     setIsBarangayManuallyOverridden(true);
   };
 
@@ -270,6 +284,7 @@ export function HomeTab({
     setCategory("");
     setDescription("");
     setIsBarangayManuallyOverridden(false);
+    setHasUserMovedPin(false);
     const detected = detectBarangayAtPoint(lng, lat);
     setIsOutOfBounds(detected === null);
     if (detected) {
@@ -396,6 +411,7 @@ export function HomeTab({
               lng={lng}
               lat={lat}
               onCenterChange={handlePinCenterChange}
+              onUserMovePin={() => setHasUserMovedPin(true)}
               onRequestFullscreen={() => setFullscreenMapOpen(true)}
               useMyLocationLabel={copy.useMyLocation}
               dragHintLabel={copy.dragMapHint}
@@ -522,6 +538,7 @@ export function HomeTab({
               lng={lng}
               lat={lat}
               onCenterChange={handlePinCenterChange}
+              onUserMovePin={() => setHasUserMovedPin(true)}
               useMyLocationLabel={copy.useMyLocation}
               dragHintLabel={copy.dragMapHint}
             />

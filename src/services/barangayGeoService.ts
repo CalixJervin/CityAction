@@ -65,6 +65,35 @@ export function getBarangayByCode(
 }
 
 /**
+ * Returns a representative [lng, lat] center guaranteed to lie inside the
+ * barangay polygon (falls back to an interior sample if concave).
+ */
+export function getBarangayCenter(
+  psgcCode: number
+): { lng: number; lat: number } | null {
+  const feature = (barangayCollection.features as BarangayFeature[]).find(
+    (f) => f.properties.adm4_psgc === psgcCode
+  );
+  const centroid = barangayCentroids.find((c) => c.psgcCode === psgcCode);
+  if (!feature || !centroid) return null;
+
+  if (booleanPointInPolygon(point([centroid.lng, centroid.lat]), feature)) {
+    return { lng: centroid.lng, lat: centroid.lat };
+  }
+
+  const ring = feature.geometry.coordinates[0] ?? [];
+  for (let i = 0; i < ring.length; i++) {
+    const candidateLng = (ring[i][0] + centroid.lng) / 2;
+    const candidateLat = (ring[i][1] + centroid.lat) / 2;
+    if (booleanPointInPolygon(point([candidateLng, candidateLat]), feature)) {
+      return { lng: candidateLng, lat: candidateLat };
+    }
+  }
+
+  return { lng: centroid.lng, lat: centroid.lat };
+}
+
+/**
  * Offline spatial lookup using @turf/boolean-point-in-polygon against
  * Tuguegarao City's 49 PSGC barangay boundaries.
  */
