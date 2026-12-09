@@ -1,4 +1,4 @@
-const APP_CACHE = "tuguegarao-civic-shell-v1";
+const APP_CACHE = "tuguegarao-civic-shell-v2";
 const TILE_CACHE = "tuguegarao-civic-tiles-v1";
 
 const PRECACHE_ASSETS = [

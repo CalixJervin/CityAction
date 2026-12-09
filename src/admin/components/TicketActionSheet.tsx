@@ -1,3 +1,4 @@
+import { runTicketAction } from "@/services/runTicketAction";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
@@ -185,103 +186,121 @@ export function TicketActionSheet({
       : null;
 
   const handleVerify = () => {
-    ticketService.verifyTicket(ticket.ticket_id);
-    onTicketUpdated();
-    toast.success(`${ticket.ticket_id} approved. Ready to assign to an office.`);
+    return runTicketAction(async () => {
+      await ticketService.verifyTicket(ticket.ticket_id);
+      onTicketUpdated();
+      toast.success(`${ticket.ticket_id} approved. Ready to assign to an office.`);
+    });
   };
 
   const handleConfirmReject = () => {
-    if (!rejectionReason.trim()) {
-      toast.error("Please enter a reason before declining this report.");
-      return;
-    }
-    ticketService.rejectTicket(ticket.ticket_id, rejectionReason);
-    setRejectFormOpen(false);
-    setRejectionReason("");
-    onTicketUpdated();
-    toast.warning(`${ticket.ticket_id} declined. Reason sent to citizen.`);
+    return runTicketAction(async () => {
+      if (!rejectionReason.trim()) {
+        toast.error("Please enter a reason before declining this report.");
+        return;
+      }
+      await ticketService.rejectTicket(ticket.ticket_id, rejectionReason);
+      setRejectFormOpen(false);
+      setRejectionReason("");
+      onTicketUpdated();
+      toast.warning(`${ticket.ticket_id} declined. Reason sent to citizen.`);
+    });
   };
 
   const handleDispatch = () => {
-    const office = officeOptions.find((o) => o.id === selectedOfficeKey);
-    if (!office) {
-      toast.error("Select one office or barangay council.");
-      return;
-    }
-    ticketService.dispatchTicket(ticket.ticket_id, office.id, office.name, {
-      nearestLandmark,
-      dispatchNotes,
+    return runTicketAction(async () => {
+      const office = officeOptions.find((o) => o.id === selectedOfficeKey);
+      if (!office) {
+        toast.error("Select one office or barangay council.");
+        return;
+      }
+      await ticketService.dispatchTicket(ticket.ticket_id, office.id, office.name, {
+        nearestLandmark,
+        dispatchNotes,
+      });
+      onTicketUpdated();
+      toast.success(`Assigned ${ticket.ticket_id} to ${office.name}. SLA clock started.`);
     });
-    onTicketUpdated();
-    toast.success(`Assigned ${ticket.ticket_id} to ${office.name}. SLA clock started.`);
   };
 
   const handleRejectDispute = () => {
-    if (!disputeRejectReason.trim()) {
-      toast.error("Please enter a reason for rejecting this disputed claim.");
-      return;
-    }
-    ticketService.rejectDisputedClaim(ticket.ticket_id, disputeRejectReason);
-    setDisputeRejectOpen(false);
-    setDisputeRejectReason("");
-    onTicketUpdated();
-    toast.warning(
-      `${ticket.ticket_id} dispute rejected. Closure upheld and reason sent to resident.`
-    );
+    return runTicketAction(async () => {
+      if (!disputeRejectReason.trim()) {
+        toast.error("Please enter a reason for rejecting this disputed claim.");
+        return;
+      }
+      await ticketService.rejectDisputedClaim(ticket.ticket_id, disputeRejectReason);
+      setDisputeRejectOpen(false);
+      setDisputeRejectReason("");
+      onTicketUpdated();
+      toast.warning(`${ticket.ticket_id} dispute rejected. Closure upheld and reason sent to resident.`);
+    });
   };
 
   const handleMarkInProgress = () => {
-    ticketService.markInProgress(ticket.ticket_id);
-    onTicketUpdated();
-    toast.success(`${ticket.ticket_id} marked as work started.`);
+    return runTicketAction(async () => {
+      await ticketService.markInProgress(ticket.ticket_id);
+      onTicketUpdated();
+      toast.success(`${ticket.ticket_id} marked as work started.`);
+    });
   };
 
   const handleLogWorkCompleted = () => {
-    ticketService.logWorkCompleted(ticket.ticket_id);
-    onTicketUpdated();
-    toast.success(
-      `${ticket.ticket_id} marked finished. Citizen prompted for repair photo.`
-    );
+    return runTicketAction(async () => {
+      await ticketService.logWorkCompleted(ticket.ticket_id);
+      onTicketUpdated();
+      toast.success(`${ticket.ticket_id} marked finished. Citizen prompted for repair photo.`);
+    });
   };
 
   const handleApproveAfterPhoto = () => {
-    ticketService.approveAfterPhotoAndClose(ticket.ticket_id);
-    onTicketUpdated();
-    toast.success(`${ticket.ticket_id} confirmed and permanently closed.`);
+    return runTicketAction(async () => {
+      await ticketService.approveAfterPhotoAndClose(ticket.ticket_id);
+      onTicketUpdated();
+      toast.success(`${ticket.ticket_id} confirmed and permanently closed.`);
+    });
   };
 
   const handleForceClose = () => {
-    ticketService.forceCloseWithoutPhoto(ticket.ticket_id);
-    onTicketUpdated();
-    toast.warning(
-      `${ticket.ticket_id} closed without a repair photo. Resident can reopen if unresolved.`
-    );
+    return runTicketAction(async () => {
+      await ticketService.forceCloseWithoutPhoto(ticket.ticket_id);
+      onTicketUpdated();
+      toast.warning(`${ticket.ticket_id} closed without a repair photo. Resident can reopen if unresolved.`);
+    });
   };
 
   const handleUploadBeforePhoto = async (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    const dataUrl = await compressUploadedPhoto(file);
-    if (!dataUrl) return;
-    ticketService.uploadAdminBeforePhoto(ticket.ticket_id, dataUrl);
-    onTicketUpdated();
-    toast.success("Reported issue photo updated.");
+    return runTicketAction(async () => {
+      const file = e.target.files?.[0];
+      e.target.value = "";
+      if (!file)
+        return;
+      const dataUrl = await compressUploadedPhoto(file);
+      if (!dataUrl)
+        return;
+      await ticketService.uploadAdminBeforePhoto(ticket.ticket_id, dataUrl);
+      onTicketUpdated();
+      toast.success("Reported issue photo updated.");
+    });
   };
 
   const handleUploadAfterPhoto = async (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    const dataUrl = await compressUploadedPhoto(file);
-    if (!dataUrl) return;
-    ticketService.uploadAdminAfterPhoto(ticket.ticket_id, dataUrl);
-    onTicketUpdated();
-    toast.success("Repair proof photo uploaded.");
+    return runTicketAction(async () => {
+      const file = e.target.files?.[0];
+      e.target.value = "";
+      if (!file)
+        return;
+      const dataUrl = await compressUploadedPhoto(file);
+      if (!dataUrl)
+        return;
+      await ticketService.uploadAdminAfterPhoto(ticket.ticket_id, dataUrl);
+      onTicketUpdated();
+      toast.success("Repair proof photo uploaded.");
+    });
   };
 
   const dispatchSlipText = [
