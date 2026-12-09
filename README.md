@@ -5,7 +5,7 @@ A responsive civic reporting prototype for Tuguegarao City that connects residen
 - **Citizen PWA** at `/` for reporting, confirming, tracking, and verifying civic issues
 - **City Action Center** at `/admin` for dispatching, monitoring, moderating, and analyzing reports
 
-This project is a frontend prototype. Ticket records are stored in browser `localStorage`, offline drafts in IndexedDB, and no real backend or authentication service is connected.
+This project supports a shared Supabase backend and a browser-only demo. Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` to load and save shared reports. Without either variable, or with `?demo=1`, reports remain in browser `localStorage`. Offline drafts stay in IndexedDB. Authentication is not implemented.
 
 The project follows the **Civic Issue Tracking System - System Overview (SSOT), v1.1** and the companion **Prototype Development Guide**. The SSOT is authoritative for system rules; this README documents the current implementation and should be updated when prototype behavior changes.
 
@@ -227,3 +227,27 @@ Before production use, replace the mock ticket service with APIs backed by Postg
 - centralized SLA and notification services
 - real SMS/radio/dispatch integrations
 - audit logs and role-based access control
+
+## Supabase-backed deployment
+
+Set these Vercel project environment variables for Production and Preview, then redeploy:
+
+```text
+VITE_SUPABASE_URL=https://<project-ref>.supabase.co
+VITE_SUPABASE_ANON_KEY=<publishable-key>
+```
+
+Use the Vite preset, root directory `.`, install command `npm ci`, build command `npm run build`, and output `dist`. Both variables are public browser configuration; never use a service-role key. Partial configuration shows a connection error rather than silently falling back to demo data.
+
+The integration uses the existing `tickets`, `ticket_history`, `next_ticket_id()` and `increment_ticket_confirmation()` database objects. Apply `supabase/migrations/202612100001_atomic_ticket_changes.sql` once on top of that schema. The migration was applied to the connected CityAction project during setup. It adds an invoker-rights RPC that saves ticket changes and history atomically, generates IDs in the database, and rejects stale field updates. It does not change existing RLS policies.
+
+Live reports refresh every 15 seconds while the page is visible, and when returning to the page or coming online. Failed writes show an error and preserve the form. Database mode never seeds or falls back to demo tickets. Photos remain inline data URLs in the existing text columns; no storage bucket is required.
+
+- Shared reports: `/` and `/admin`
+- Local demo: `/?demo=1` and `/admin?demo=1`
+
+**Prototype access:** the current database policies allow anonymous reads, inserts, and ticket updates. The admin page has no authentication. Reporter names and phone numbers must not be treated as private under this configuration. Add authenticated staff roles and restrictive RLS before accepting real personal information.
+
+Deployment currently uses source uploads because Vercel has no GitHub installation for this repository. Connect the repository in Vercel to enable automatic deployments after pushes.
+
+Validation: `npm run build`, `node --test tests/ticket-backend.test.cjs`, and database transaction tests (rolled back).

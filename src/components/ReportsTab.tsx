@@ -1,3 +1,4 @@
+import { runTicketAction } from "@/services/runTicketAction";
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -206,28 +207,31 @@ export function ReportsTab({
   };
 
   const handleUpvote = (ticketId: string) => {
-    ticketService.upvoteTicket(deviceId, ticketId);
-    onTicketsMutated();
-    toast.success(copy.dedupSuccessToast);
+    return runTicketAction(async () => {
+      await ticketService.upvoteTicket(deviceId, ticketId);
+      onTicketsMutated();
+      toast.success(copy.dedupSuccessToast);
+    });
   };
 
   const handleDispute = (ticketId: string) => {
-    ticketService.disputeTicket(deviceId, ticketId);
-    onTicketsMutated();
-    toast.warning("Ticket reopened and flagged for Action Center review.");
+    return runTicketAction(async () => {
+      await ticketService.disputeTicket(deviceId, ticketId);
+      onTicketsMutated();
+      toast.warning("Ticket reopened and flagged for Action Center review.");
+    });
   };
 
   const handleSubmitAfterPhoto = () => {
-    if (!activeTicket || !pendingAfterPhoto) return;
-    ticketService.submitAfterPhoto(
-      deviceId,
-      activeTicket.ticket_id,
-      pendingAfterPhoto
-    );
-    setPendingAfterPhoto(null);
-    setAfterPhotoModalOpen(false);
-    onTicketsMutated();
-    toast.success("After-photo submitted! Ticket marked as Resolved.");
+    return runTicketAction(async () => {
+      if (!activeTicket || !pendingAfterPhoto)
+        return;
+      await ticketService.submitAfterPhoto(deviceId, activeTicket.ticket_id, pendingAfterPhoto);
+      setPendingAfterPhoto(null);
+      setAfterPhotoModalOpen(false);
+      onTicketsMutated();
+      toast.success("After-photo submitted! Ticket marked as Resolved.");
+    });
   };
 
   return (

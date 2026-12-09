@@ -1,3 +1,4 @@
+import { runTicketAction } from "@/services/runTicketAction";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ImagePlus, X } from "lucide-react";
 import { toast } from "sonner";
@@ -184,33 +185,33 @@ export function ProxyReportDialog({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!canSubmit || barangayId === null) return;
-
-    const created = ticketService.submitProxyTicket({
-      intake_channel: channel,
-      category,
-      lat,
-      lng,
-      barangay_id: barangayId,
-      barangay_name: barangayName,
-      before_photo_url: photoDataUrl ?? undefined,
-      description,
-      mobile_number: mobileNumber.trim(),
-      reporter_name: citizenName.trim() || undefined,
+    return runTicketAction(async () => {
+      if (!canSubmit || barangayId === null)
+        return;
+      const created = await ticketService.submitProxyTicket({
+        intake_channel: channel,
+        category,
+        lat,
+        lng,
+        barangay_id: barangayId,
+        barangay_name: barangayName,
+        before_photo_url: photoDataUrl ?? undefined,
+        description,
+        mobile_number: mobileNumber.trim(),
+        reporter_name: citizenName.trim() || undefined,
+      });
+      toast.success(`Report ${created.ticket_id} logged`, {
+        description: `${created.category} • ${created.barangay_name} (${channel})`,
+      });
+      setMobileNumber("");
+      setCitizenName("");
+      setDescription("");
+      setPhotoDataUrl(null);
+      setIsBarangayManuallyOverridden(false);
+      setHasUserMovedPin(false);
+      onOpenChange(false);
+      onCreated(created);
     });
-
-    toast.success(`Report ${created.ticket_id} logged`, {
-      description: `${created.category} • ${created.barangay_name} (${channel})`,
-    });
-
-    setMobileNumber("");
-    setCitizenName("");
-    setDescription("");
-    setPhotoDataUrl(null);
-    setIsBarangayManuallyOverridden(false);
-    setHasUserMovedPin(false);
-    onOpenChange(false);
-    onCreated(created);
   };
 
   return (

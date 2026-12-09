@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Camera, Download, MapPin, Share, WifiOff } from "lucide-react";
 import { HomeTab } from "@/components/HomeTab";
 import { ReportsTab } from "@/components/ReportsTab";
@@ -71,6 +71,15 @@ export function App() {
   const handleTicketsMutated = useCallback(() => {
     setTicketsVersion((v) => v + 1);
   }, []);
+
+  useEffect(() => {
+    window.addEventListener("tickets-updated", handleTicketsMutated);
+    window.addEventListener("storage", handleTicketsMutated);
+    return () => {
+      window.removeEventListener("tickets-updated", handleTicketsMutated);
+      window.removeEventListener("storage", handleTicketsMutated);
+    };
+  }, [handleTicketsMutated]);
 
   const handleTrackTicket = useCallback((ticketId: string) => {
     setTrackedTicketId(ticketId);

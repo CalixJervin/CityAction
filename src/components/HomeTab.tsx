@@ -1,3 +1,4 @@
+import { runTicketAction } from "@/services/runTicketAction";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -303,46 +304,44 @@ export function HomeTab({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!canSubmit || !photoDataUrl || !category || barangayId === null) return;
-
-    // 15m same-category deduplication check
-    const nearby = ticketService.findNearbyDuplicate(
-      deviceId,
-      lng,
-      lat,
-      category
-    );
-    if (nearby) {
-      setDedupMatch(nearby);
-      return;
-    }
-
-    const created = ticketService.submitTicket({
-      category,
-      lat,
-      lng,
-      barangay_id: barangayId,
-      barangay_name: barangayName,
-      before_photo_url: photoDataUrl,
-      description,
-      mobile_number: mobileNumber.trim(),
-      device_id: deviceId,
+    return runTicketAction(async () => {
+      if (!canSubmit || !photoDataUrl || !category || barangayId === null)
+        return;
+      // 15m same-category deduplication check
+      const nearby = ticketService.findNearbyDuplicate(deviceId, lng, lat, category);
+      if (nearby) {
+        setDedupMatch(nearby);
+        return;
+      }
+      const created = await ticketService.submitTicket({
+        category,
+        lat,
+        lng,
+        barangay_id: barangayId,
+        barangay_name: barangayName,
+        before_photo_url: photoDataUrl,
+        description,
+        mobile_number: mobileNumber.trim(),
+        device_id: deviceId,
+      });
+      await resetFormAfterSubmission();
+      onTicketsMutated();
+      setSubmittedTicket(created);
     });
-
-    await resetFormAfterSubmission();
-    onTicketsMutated();
-    setSubmittedTicket(created);
   };
 
   const handleConfirmDuplicate = async () => {
-    if (!dedupMatch) return;
-    const targetId = dedupMatch.ticket.ticket_id;
-    ticketService.upvoteTicket(deviceId, targetId);
-    setDedupMatch(null);
-    await resetFormAfterSubmission();
-    onTicketsMutated();
-    toast.success(copy.dedupSuccessToast);
-    onTrackTicket(targetId);
+    return runTicketAction(async () => {
+      if (!dedupMatch)
+        return;
+      const targetId = dedupMatch.ticket.ticket_id;
+      await ticketService.upvoteTicket(deviceId, targetId);
+      setDedupMatch(null);
+      await resetFormAfterSubmission();
+      onTicketsMutated();
+      toast.success(copy.dedupSuccessToast);
+      onTrackTicket(targetId);
+    });
   };
 
   return (

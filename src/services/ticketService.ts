@@ -1,3 +1,4 @@
+import { databaseEnabled, databaseRequest, getRemoteTickets, setRemoteTickets } from "./ticketBackend";
 import {
   ARCHIVE_VISIBILITY_DAYS,
   CATEGORY_CONFIG,
@@ -610,7 +611,11 @@ function buildSeedTickets(currentDeviceId: string): Ticket[] {
   return [...liveSeeds, ...buildHistoricalSeedTickets()];
 }
 
+let mutationTickets: Ticket[] | null = null;
+
 function loadTickets(currentDeviceId: string): Ticket[] {
+  if (mutationTickets) return mutationTickets;
+  if (databaseEnabled) return getRemoteTickets();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
@@ -628,6 +633,8 @@ function loadTickets(currentDeviceId: string): Ticket[] {
 }
 
 function saveTickets(tickets: Ticket[]): void {
+  if (mutationTickets) { mutationTickets = tickets; return; }
+  if (databaseEnabled) throw new Error("Database writes must be awaited.");
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(tickets));
   } catch {
@@ -645,7 +652,7 @@ function generateTicketId(existing: Ticket[]): string {
   return `TUG-2026-${next}`;
 }
 
-export const ticketService = {
+const localTicketService = {
   listAllTickets(currentDeviceId = "admin-portal"): Ticket[] {
     return loadTickets(currentDeviceId);
   },
@@ -1262,3 +1269,60 @@ export const ticketService = {
     return updatedTicket;
   },
 };
+
+const mutationNames = [
+  "submitTicket", "upvoteTicket", "submitAfterPhoto", "disputeTicket",
+  "submitProxyTicket", "verifyTicket", "rejectTicket", "dispatchTicket",
+  "rejectDisputedClaim", "markInProgress", "logWorkCompleted",
+  "approveAfterPhotoAndClose", "forceCloseWithoutPhoto",
+  "uploadAdminBeforePhoto", "uploadAdminAfterPhoto",
+] as const;
+type MutationName = typeof mutationNames[number];
+type AsyncMutations = {
+  [K in MutationName]: (...args: Parameters<typeof localTicketService[K]>) => Promise<ReturnType<typeof localTicketService[K]>>;
+};
+function toDatabaseRow(ticket: Ticket): Record<string, unknown> {
+  const { history: _history, ticket_location: _location, ...row } = ticket;
+  return row;
+}
+async function mutate(name: MutationName, args: unknown[]): Promise<Ticket | null> {
+  const method = localTicketService[name] as (...values: unknown[]) => Ticket | null;
+  if (!databaseEnabled) return method.apply(localTicketService, args);
+  const before = getRemoteTickets();
+  let proposed: Ticket | null;
+  mutationTickets = before;
+  try { proposed = method.apply(localTicketService, args); }
+  finally { mutationTickets = null; }
+  if (!proposed) throw new Error("This report could not be changed. Refresh and try again.");
+  let saved: Ticket;
+  if (name === "upvoteTicket") {
+    const rows = await databaseRequest<Ticket[]>("rpc/increment_ticket_confirmation", {
+      method: "POST", body: JSON.stringify({ p_ticket_id: proposed.ticket_id }),
+    });
+    if (!rows[0]) throw new Error("Report no longer exists.");
+    const previous = before.find(t => t.ticket_id === proposed.ticket_id)!;
+    saved = { ...previous, confirmation_count: rows[0].confirmation_count };
+  } else {
+    const previous = before.find(t => t.ticket_id === proposed.ticket_id);
+    const inserting = name === "submitTicket" || name === "submitProxyTicket";
+    const row = toDatabaseRow(proposed);
+    delete row.ticket_id;
+    const original = previous ? toDatabaseRow(previous) : {};
+    const changes = Object.fromEntries(Object.entries(row).filter(([key, value]) =>
+      inserting || JSON.stringify(value ?? null) !== JSON.stringify(original[key] ?? null)));
+    const expected = Object.fromEntries(Object.keys(changes).map(key => [key, original[key] ?? null]));
+    saved = await databaseRequest<Ticket>("rpc/cityaction_save_ticket", {
+      method: "POST", body: JSON.stringify({
+        p_ticket_id: inserting ? null : proposed.ticket_id,
+        p_changes: changes, p_expected: inserting ? {} : expected,
+        p_history: proposed.history.slice(inserting ? 0 : previous?.history.length ?? 0),
+      }),
+    });
+    saved.ticket_location = { type: "Point", coordinates: [saved.lng, saved.lat] };
+  }
+  setRemoteTickets([saved, ...getRemoteTickets().filter(t => t.ticket_id !== saved.ticket_id)]);
+  return saved;
+}
+const asyncMutations = Object.fromEntries(mutationNames.map(name =>
+  [name, (...args: unknown[]) => mutate(name, args)])) as AsyncMutations;
+export const ticketService = { ...localTicketService, ...asyncMutations };

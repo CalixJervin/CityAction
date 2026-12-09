@@ -187,11 +187,15 @@ export function AdminApp() {
     setTicketsVersion((v) => v + 1);
   }, []);
 
-  // Sync live across browser tabs if Citizen PWA at / updates localStorage
+  // Refresh when database polling or another demo tab updates reports.
   useEffect(() => {
     const onStorage = () => refreshTickets();
     window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
+    window.addEventListener("tickets-updated", onStorage);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("tickets-updated", onStorage);
+    };
   }, [refreshTickets]);
 
   const allTickets = useMemo(() => {
